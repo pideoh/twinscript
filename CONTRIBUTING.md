@@ -41,10 +41,14 @@ npm run test:e2e:desktop   # the same tests against the desktop app (opens windo
 npm run test:app   # desktop smoke tests (opens windows)
 ```
 
-A pull request is ready for review when its checks are green: `test` (lint, unit and browser tests on Linux),
-`unit-other-os` (unit tests on macOS and Windows) and `e2e-desktop` (the browser tests against the desktop app on
-macOS and Windows, each split into four jobs that run a quarter of the test files: `e2e-desktop (macos-latest, 1)`
-to `e2e-desktop (windows-latest, 4)`).
+A pull request is ready for review when the check `ci` is green. It passes when every other job of the test
+workflow passed or was skipped: `test` (the commit and title check, lint and unit tests on Linux, then the browser
+tests), `unit-other-os` (unit tests on macOS and Windows) and `e2e-desktop` (the browser tests against the desktop
+app on macOS and Windows, each split into four jobs that run a quarter of the test files: `e2e-desktop
+(macos-latest, 1)` to `e2e-desktop (windows-latest, 4)`). When a pull request changes only docs (Markdown files,
+`docs/`, `site/`, `LICENSE`, the issue and discussion forms, the pull request template, `.claude/`), the job
+`changes` says so and the browser tests, `unit-other-os` and `e2e-desktop` are skipped; anything else runs them all
+(`scripts/ci-changes.js`).
 
 - Tests come with every behavior change, and docs with every change users can see (README in English and Japanese, `docs/`).
 - No new dependencies. The one runtime dependency, Mediabunny (exact version, imported only by

@@ -6,7 +6,7 @@ The folder says what kind of test a file is.
 | --- | --- | --- |
 | `unit/src/` | The app's logic: one file per module in `src/`, in the same group folders (`speech/`, `translation/`, `session/`, `storage/`, `usage/`, `ui/`, `debug/`; DOM-free, no browser) | `npm test` |
 | `unit/app/` | Desktop rules: modules in `app/` (policy, secrets, shortcuts, updates); Electron is not started | `npm test` |
-| `unit/scripts/` | Tools: modules in `scripts/` (commit check, pricing update, metrics, tuning, macOS signing, browser coverage) | `npm test` |
+| `unit/scripts/` | Tools: modules in `scripts/` (commit check, which changes run the app tests in CI, pricing update, metrics, tuning, macOS signing, browser coverage) | `npm test` |
 | `unit/rules/` | Project rules rather than behavior: translation catalogs (`i18n`), design tokens, content security policy, web features the desktop app does not have | `npm test` |
 | `e2e/` | Browser tests with Chrome, a fake microphone and mocked Gemini endpoints; one file per topic, shared setup in `helpers/` | `npm run test:e2e` |
 | `desktop/` | Desktop smoke tests; they open real windows, so they need a display and are not run in CI | `npm run test:app` |
@@ -29,7 +29,9 @@ is not possible or the test failed (the comment at the top of `desktop.js` lists
 `E2E_DESKTOP_FRESH=1` every test (`E2E_DESKTOP_DEBUG=1` prints why an app was not reused). It opens real
 windows, so it needs a display; CI runs it on macOS and Windows (`e2e-desktop`, four jobs per system, each
 with a quarter of the files through Node's `--test-shard`, given in `NODE_OPTIONS`:
-`NODE_OPTIONS=--test-shard=1/4 npm run test:e2e:desktop` runs the first quarter locally). The differences are
+`NODE_OPTIONS=--test-shard=1/4 npm run test:e2e:desktop` runs the first quarter locally). CI skips it, the
+browser tests in Chrome and the unit tests on macOS and Windows when a change touches only docs
+(`scripts/ci-changes.js` lists them); the unit tests on Linux always run. The differences are
 kept in the helpers, so a test reads the same for both:
 
 - `download(page, action)` (`e2e/helpers/download.js`) instead of waiting for Playwright's download
