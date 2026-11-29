@@ -384,7 +384,10 @@ async function takeRecordedStill() {
   );
   await page.reload();
   await until(
-    (n) => document.querySelectorAll('#log .seg .speaker').length === n && !document.getElementById('rebuild').hidden,
+    (n) =>
+      document.querySelectorAll('#log .seg .speaker').length === n &&
+      !document.getElementById('rebuild').hidden &&
+      !document.getElementById('playerToggle').disabled,
     RECORDED.lines.length,
   );
   await shoot('recorded-session.png');

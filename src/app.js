@@ -9,11 +9,12 @@
 import { FILE_TAIL_MS, pickAudioFile, traceDownloadButton } from './debug/debug-tools.js';
 import { MockTranscriber, MockTranslator } from './debug/mock.js';
 import { createTrace } from './debug/trace.js';
+import { probeAudio } from './session/audio-reader.js';
 import { MODEL as DIARIZE_MODEL } from './session/diarizer.js';
 import { formatElapsed } from './session/exporter.js';
 import { createSessionSaver, isEmpty, blankSession as newSession, uid } from './session/session-save.js';
 import { AudioCapture, appPlatform, inMacDesktopApp, watchSystemAudio } from './speech/audio.js';
-import { canRecord, Recorder } from './speech/recorder.js';
+import { canRecord, startRecording } from './speech/recorder.js';
 import { GeminiLiveTranscriber } from './speech/transcriber.js';
 import { applyReplacements, parseVocabulary } from './speech/vocabulary.js';
 import { loadApiKey, saveApiKey } from './storage/secrets.js';
@@ -32,6 +33,7 @@ import { octicon } from './ui/icons.js';
 import { createImportPanel } from './ui/import-panel.js';
 import { LANGS } from './ui/langs.js';
 import { createListenChoices } from './ui/listen-choices.js';
+import { createPlayer } from './ui/player.js';
 import { createQuestionsPanel } from './ui/questions-panel.js';
 import { createRebuildPanel } from './ui/rebuild-panel.js';
 import { createSettingsDialog } from './ui/settings-dialog.js';
@@ -116,6 +118,7 @@ const settingsDialog = createSettingsDialog({
     if (els.settings.open) usageDialog.renderPriceFields();
     if (els.usageDialog.open) usageDialog.render();
     captionWindow.relocalize();
+    player.render();
   },
   trimCaptions: () => view.trimCaptions(),
   applyCaptionOptions: () => captionWindow.applyOptions(),
@@ -242,9 +245,11 @@ const sidebar = createSidebar({
 });
 
 // ---------- transcript view ----------
-// The segments on the page and the code that leads each line (src/ui/transcript-view.js).
+// The segments on the page and the code that leads each line (src/ui/transcript-view.js), and the
+// player of the session's recording under them (src/ui/player.js).
 const view = createTranscriptView({
   els,
+  t,
   settings,
   getCurrent: () => current,
   getRun: () => run,
@@ -253,6 +258,19 @@ const view = createTranscriptView({
   // the speaker panel is made below
   showSpeaker: (seg) => speakerPanel.showSpeaker(seg),
   openSpeakerEditor: (seg) => speakerPanel.openEditor(seg),
+  playLine: (index) => player.playLine(index), // the player is made below
+  onShown: () => player.refresh(),
+});
+const player = createPlayer({
+  els,
+  t,
+  toast,
+  store,
+  probe: probeAudio,
+  getCurrent: () => current,
+  isRunning: () => !!run,
+  showPlayable: view.showPlayable,
+  markSpoken: view.markSpoken,
 });
 
 // ---------- caption window ----------
@@ -546,6 +564,7 @@ async function start() {
   r.pacer = flow.pacer(r);
   run = r;
   setRunning(true);
+  player.refresh(); // silent and hidden while listening
   views.handle({ type: 'started' });
   setStatus('connecting');
 
@@ -622,7 +641,8 @@ async function start() {
     r.startedAt = Date.now();
     // Times in the trace count from here, which for a file is (about) where its playback starts.
     if (DEBUG) r.trace = createTrace({ langs: r.langs.map((l) => l.code), source: settings.source });
-    if (!MOCK && settings.record && settings.source !== 'file' && canRecord()) startRecording(r);
+    if (!MOCK && settings.record && settings.source !== 'file' && canRecord())
+      startRecording(r, { id: uid(), store, t, toast, markDirty: saver.markDirty });
     r.transcriber.start();
     r.ticker = setInterval(() => {
       els.clock.textContent = formatElapsed(elapsedNow());
@@ -641,26 +661,6 @@ async function start() {
     const denied = err.name === 'NotAllowedError' || err.name === 'SecurityError';
     toast(denied ? t('toast.permissionNeeded') : errorText(err), 10000, 'critical');
     stop();
-  }
-}
-
-function startRecording(r) {
-  const sess = r.session;
-  const rec = { id: uid(), startedAt: r.startedAt, elapsedStart: r.baseMs, durationMs: 0, mime: '' };
-  try {
-    r.recorder = new Recorder(r.capture.stream, (blob) => {
-      store.addAudioChunk(sess.id, rec.id, blob).catch(() => {
-        if (!r.recordWarned) toast(t('toast.recordSaveFailed'), 6000, 'warning');
-        r.recordWarned = true;
-      });
-    });
-    rec.mime = r.recorder.mime;
-    r.recorder.start();
-    r.recording = rec;
-    sess.recordings.push(rec);
-    saver.markDirty(sess);
-  } catch {
-    toast(t('toast.recordUnsupported'), 6000, 'warning');
   }
 }
 
@@ -685,10 +685,9 @@ function stop() {
     lastTrace = r.trace.toJSON();
   }
   run = null;
-  // Let the recorder hand over its last chunk before the audio graph is torn down.
+  // Let the recorder hand over its last chunk before the audio graph is torn down; the player then reads it.
   const release = () => r.capture?.stop();
-  if (r.recorder) r.recorder.stop().then(release, release);
-  else release();
+  (r.recorder ? r.recorder.stop().then(release, release) : Promise.resolve(release())).then(player.refresh);
   wakeLock.release();
   setRunning(false);
   els.clock.textContent = formatElapsed(r.session.activeMs);

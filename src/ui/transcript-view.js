@@ -3,8 +3,11 @@
 // each line. The translation flow (src/translation/flow.js) talks to the page only through the
 // API returned here, so it never reads the page as state. A line can also be brought into view and
 // marked by its index in the session (showLine), for a time cited in an answer to a question.
+// While a recording plays (src/ui/player.js), the line being spoken is marked (markSpoken) and kept
+// in view until the reader scrolls the transcript themselves (followBroken); a line that can be
+// played has its time as a button (showPlayable), which calls playLine.
 //
-// The DOM of a segment is attached to the segment object itself (`el`, `speakerEl`, `srcEl`,
+// The DOM of a segment is attached to the segment object itself (`el`, `timeEl`, `speakerEl`, `srcEl`,
 // `tgtEl`, and `lines`, a Map of target code to line while it has one line per target language):
 // other parts reach a line's speaker control as `seg.speakerEl`. With a third language, or two and
 // a sentence in neither, a segment shows one line per target language (`seg.tgts`); otherwise a
@@ -66,13 +69,36 @@ export function lineBefore(targets, shown, code) {
   return shown.find((c) => order(c) > order(code));
 }
 
+// Whether something the reader did in the transcript scrolls it, so that following the line being
+// spoken stops: the wheel, a touch that moves, a key that scrolls (unless a control takes it: a field
+// or a select, Space or Enter on a button), or pressing the scroll bar. `event`: { type, key, deltaX,
+// deltaY, onControl, onScrollbar }.
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+export function followBroken({ type, key, deltaX = 0, deltaY = 0, onControl = false, onScrollbar = false }) {
+  if (type === 'wheel') return deltaY !== 0 || deltaX !== 0;
+  if (type === 'touchmove') return true;
+  if (type === 'keydown') return SCROLL_KEYS.has(key) && !onControl;
+  if (type === 'pointerdown') return onScrollbar;
+  return false;
+}
+
+// How far to scroll so that a line is in view: 0 when it is in view already, else the distance that
+// puts its middle in the middle of the view. line: { top, bottom } relative to the top of the view;
+// height: the view's height.
+export function scrollToShow({ top, bottom }, height) {
+  if (top >= 0 && bottom <= height) return 0;
+  return Math.round((top + bottom) / 2 - height / 2);
+}
+
 // els: the page's elements (log, anchor, empty, nowList, jump); settings: the app's settings;
 // getCurrent(), getRun(): the session on screen and the run in progress (or null); captionKey(name):
 // the name of a caption-zone setting for the languages selected; langLabel(code): a language's name
 // in the UI language; showSpeaker(seg): fills a line's speaker control; openSpeakerEditor(seg):
-// what clicking it does.
+// what clicking it does; t: i18n; playLine(index): plays the recording from the session's line
+// `index`; onShown(): the lines of a session were put on the page.
 export function createTranscriptView({
   els,
+  t,
   settings,
   getCurrent,
   getRun,
@@ -80,6 +106,8 @@ export function createTranscriptView({
   langLabel,
   showSpeaker,
   openSpeakerEditor,
+  playLine,
+  onShown,
 }) {
   function nearBottom() {
     return els.log.scrollHeight - els.log.scrollTop - els.log.clientHeight < 120;
@@ -110,7 +138,7 @@ export function createTranscriptView({
     tgtEl.className = `tgt${isLive ? ' pending' : ''}`;
     el.append(timeEl, speakerEl, srcEl, tgtEl);
     els.empty.hidden = true;
-    Object.assign(seg, { el, speakerEl, srcEl, tgtEl });
+    Object.assign(seg, { el, timeEl, speakerEl, srcEl, tgtEl });
     showSpeaker(seg);
     if (seg.tgts) {
       showTargets(seg);
@@ -231,8 +259,68 @@ export function createTranscriptView({
   }
   els.log.addEventListener('scroll', updateJump, { passive: true });
   els.jump.onclick = () => {
+    following = false;
     els.log.scrollTop = els.log.scrollHeight;
   };
+
+  // The line being spoken while a recording plays, and whether it is kept in view.
+  let spoken = null;
+  let following = false;
+  function keepInView(el) {
+    const view = els.log.getBoundingClientRect();
+    const line = el.getBoundingClientRect();
+    const by = scrollToShow({ top: line.top - view.top, bottom: line.bottom - view.top }, els.log.clientHeight);
+    // At once, not animated: an animation can be held back in a window that is covered or not shown,
+    // and would still be running when the reader scrolls themselves.
+    if (by) els.log.scrollTop += by;
+  }
+  // Marks the session's line `index` as the one being spoken (null: none); follow: keep it in view
+  // again from now on (playback was started).
+  function markSpoken(index, follow = false) {
+    if (follow) following = true;
+    const seg = index === null ? null : getCurrent()?.segments[index];
+    const el = seg?.el?.isConnected ? seg.el : null;
+    if (el !== spoken) {
+      spoken?.classList.remove('spoken');
+      spoken?.removeAttribute('aria-current');
+      el?.classList.add('spoken');
+      el?.setAttribute('aria-current', 'true');
+      spoken = el;
+    }
+    if (el && following && els.log.clientHeight) keepInView(el);
+  }
+  const stopFollowing = (e) => {
+    const tag = e.target?.tagName;
+    const onControl =
+      /^(INPUT|SELECT|TEXTAREA)$/.test(tag) || (tag === 'BUTTON' && (e.key === ' ' || e.key === 'Enter'));
+    const onScrollbar = e.type === 'pointerdown' && e.target === els.log && e.offsetX >= els.log.clientWidth;
+    if (followBroken({ type: e.type, key: e.key, deltaX: e.deltaX, deltaY: e.deltaY, onControl, onScrollbar }))
+      following = false;
+  };
+  for (const type of ['wheel', 'touchmove', 'pointerdown'])
+    els.log.addEventListener(type, stopFollowing, { passive: true });
+  // Keys reach the panel the transcript is in (it takes the focus), not only the transcript.
+  (els.log.closest('[role="tabpanel"]') ?? els.log).addEventListener('keydown', stopFollowing);
+
+  // The time of each line of the session on screen: a button that plays from it for the lines in
+  // `indices` (a Set of indices in the session), plain text for the others; null: plain everywhere.
+  function showPlayable(indices) {
+    for (const [index, seg] of (getCurrent()?.segments ?? []).entries()) {
+      if (!seg.timeEl) continue;
+      const time = formatElapsed(seg.elapsed);
+      if (!indices?.has(index)) {
+        if (seg.timeEl.firstElementChild) seg.timeEl.textContent = time;
+        continue;
+      }
+      const button = seg.timeEl.firstElementChild ?? document.createElement('button');
+      button.type = 'button';
+      button.className = 'time-link';
+      button.textContent = time;
+      button.setAttribute('aria-label', t('player.playFrom', { time }));
+      button.onclick = () => playLine(index);
+      if (!button.isConnected) seg.timeEl.replaceChildren(button);
+    }
+  }
 
   // Brings the line of the session's segment `index` into view and marks it for a moment (`.marked`,
   // faded out by the stylesheet unless the reader prefers reduced motion); it takes the focus, so a
@@ -257,8 +345,10 @@ export function createTranscriptView({
   function showAll(sess) {
     for (const node of els.log.querySelectorAll('.seg')) node.remove();
     els.log.classList.toggle('has-speakers', hasLabels(sess));
+    spoken = null;
     for (const seg of sess.segments) mount(seg);
     els.empty.hidden = sess.segments.length > 0;
+    onShown();
   }
 
   return {
@@ -283,6 +373,8 @@ export function createTranscriptView({
     shownTranslation: (seg, code) =>
       code === undefined ? seg.tgtEl.textContent : seg.lines.get(code)?.lastChild.textContent,
     showLine,
+    showPlayable,
+    markSpoken,
     setText,
     setTargets,
     clearTargets,

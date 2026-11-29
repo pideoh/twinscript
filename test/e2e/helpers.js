@@ -11,6 +11,7 @@
 //   listening.js  choosing the languages and the audio input in the bottom bar's popover
 //   storage.js  saved sessions read from IndexedDB
 //   pc-audio.js the getDisplayMedia stand-in
+//   playback.js sessions with recordings to play, the player and its <audio> elements, object URLs
 //   speakers.js the recorded session and the speaker-label mocks
 //   import.js   a session made from an audio file: WAV files, choosing one, the stored audio
 //   import-languages.js  the languages chosen in the import dialog, and the listening choice beside them
@@ -30,6 +31,7 @@ export * from './helpers/import.js';
 export * from './helpers/import-languages.js';
 export * from './helpers/listening.js';
 export * from './helpers/pc-audio.js';
+export * from './helpers/playback.js';
 export * from './helpers/questions.js';
 export * from './helpers/rebuild.js';
 export * from './helpers/speakers.js';
