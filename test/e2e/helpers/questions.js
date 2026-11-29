@@ -9,6 +9,7 @@ const sse = (data) => `data: ${JSON.stringify(data)}\n\n`;
 // `respond(request)` (may be async) returns one of:
 //   { chunks: ['…', '…'] }   a 200 whose answer streams in these pieces; the last carries MOCK_USAGE
 //   { body: '…' }            the same with one piece
+//   finishReason: '…'        with either, the last piece ends the answer with it ('MAX_TOKENS')
 //   { status, body }         an HTTP error with `body` (an object, sent as JSON)
 // Returns the requests seen, in order. A request the page cancelled before the answer is ignored.
 export async function mockQuestions(page, respond) {
@@ -26,7 +27,12 @@ export async function mockQuestions(page, respond) {
           body: (answer.chunks ?? [answer.body])
             .map((text, i, all) =>
               sse({
-                candidates: [{ content: { parts: [{ text }] } }],
+                candidates: [
+                  {
+                    content: { parts: [{ text }] },
+                    ...(i === all.length - 1 && answer.finishReason && { finishReason: answer.finishReason }),
+                  },
+                ],
                 ...(i === all.length - 1 && { usageMetadata: MOCK_USAGE }),
               }),
             )

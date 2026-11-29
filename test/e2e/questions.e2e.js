@@ -293,7 +293,7 @@ test('an answer from part of a long meeting carries a note that says so', async 
   const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
   const lines = Array.from({ length: 400 }, (_, i) => ({
     elapsed: i * 5000,
-    src: `Line ${i}: ${'we talked about the plan in some detail and agreed to look at it again. '.repeat(3)}`,
+    src: `Line ${i}: ${'we talked about the plan in some detail and agreed to look at it again. '.repeat(35)}`,
     tgt: `行 ${i}`,
   }));
   await seededQuestions(page, lines);
@@ -408,6 +408,23 @@ test('the usage dialog counts questions in a row of their own', async () => {
   assert.deepEqual(rows[4].slice(0, 5), ['質問', '', '1', '1,000', '200'], 'counted once');
   assert.match(rows[4][5], /^\$0\.\d+$/);
   await page.click('#usageDialog .dialog-footer button');
+  assert.deepEqual(errors, []);
+  await close();
+});
+
+test('an answer that reached the length limit carries a note that says it was cut short', async () => {
+  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
+  await seededQuestions(page);
+  await mockQuestions(page, () => ({ chunks: ['On Friday ', '[00:00:06] and'], finishReason: 'MAX_TOKENS' }));
+  await ask(page, 'When is the report sent?');
+  await answered(page, 1);
+  assert.equal(
+    await page.textContent('#questionsList .turn-cut-short'),
+    '回答の長さの上限に達したため、この回答は途中で終わっています。',
+  );
+  assert.equal(await page.locator('#questionsList .turn-truncated').count(), 0);
+  await saved(page);
+  assert.equal((await storedQuestions(page))[0].cutShort, true);
   assert.deepEqual(errors, []);
   await close();
 });

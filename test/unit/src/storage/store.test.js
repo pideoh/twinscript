@@ -220,6 +220,7 @@ test('a question is stored with its session id and only the fields of the layout
     model: 'm',
     createdAt: 7,
     truncated: false,
+    cutShort: true,
     usage: { version: 1 },
   };
   const record = questionRecord('s1', entry);
@@ -308,6 +309,7 @@ test("a session's questions are kept one record each, listed in the order they w
       model: 'm',
       createdAt,
       truncated: false,
+      cutShort: false,
     });
     await store.putQuestion('s1', ask('zz', 100));
     await store.putQuestion('s1', ask('aa', 200));
@@ -337,7 +339,7 @@ test('deleting a session deletes its questions with its segments, summaries and 
   withFakeDb(async (indexedDB) => {
     await seedVersion3(indexedDB);
     const store = await freshStore();
-    const entry = { id: 'q', question: 'Q', answer: 'A', model: 'm', createdAt: 1, truncated: true };
+    const entry = { id: 'q', question: 'Q', answer: 'A', model: 'm', createdAt: 1, truncated: true, cutShort: false };
     await store.putQuestion('s1', entry);
     await store.putQuestion('s2', entry);
     await store.deleteSession('s1');

@@ -6,11 +6,28 @@ import { MessageError } from '../ui/message-error.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-// Upper bound on the transcript text sent in one request, in characters. About an hour of speech
-// with its translation fits; the models take far more, but the request (and its cost and latency)
-// stays bounded however long a session gets. Translations are left out first, then the middle of
-// the meeting (the opening and the conclusions are what a summary needs most).
-export const MAX_TRANSCRIPT_CHARS = 60_000;
+// Upper bound on the transcript text sent in one request (a summary or a question), in characters,
+// derived from what the model takes. Summaries and questions use the translation model,
+// gemini-3.5-flash-lite by default, whose documented input token limit is 1,048,576
+// (https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite). Left aside from it:
+// - the output, at most the model's 65,536 output tokens (requests ask for less);
+// - the rest of the prompt, another 65,536: the rules, the template, and with a question the
+//   summaries, the earlier turns and the question (ask.js caps these at about 34,000 characters).
+// What remains is turned into characters at one character per token. The documentation gives only
+// "about 4 characters" per token, for English; it says nothing of Japanese or Chinese, where a
+// character can be a token of its own, so one per token is an assumption meant as the worst case
+// among the app's languages. Beyond the limit, translations are left out first, then the middle of
+// the meeting (the opening and the conclusions are what a summary needs most). A model chosen in
+// the settings with a smaller input limit answers a longer request with an error.
+export const INPUT_TOKEN_LIMIT = 1_048_576;
+const OUTPUT_TOKEN_ROOM = 65_536;
+const PROMPT_TOKEN_ROOM = 65_536;
+const CHARS_PER_TOKEN = 1;
+export const MAX_TRANSCRIPT_CHARS = (INPUT_TOKEN_LIMIT - OUTPUT_TOKEN_ROOM - PROMPT_TOKEN_ROOM) * CHARS_PER_TOKEN;
+
+// The reason a streamed answer stopped (`finishReason` of its candidate) when it reached the output
+// token limit of the request; the answer is then cut short.
+export const CUT_SHORT_REASON = 'MAX_TOKENS';
 
 // Upper bound on a stored summary, in characters; a runaway answer is cut here.
 export const MAX_SUMMARY_CHARS = 60_000;
@@ -208,7 +225,8 @@ export class GeminiSummarizer {
   }
 
   // segments: [{ elapsed, src, tgt }]. options: see buildSummaryRequest, plus `onDelta(textSoFar)`
-  // called as the answer streams in, and `signal`. Resolves with { markdown, truncated }.
+  // called as the answer streams in, and `signal`. Resolves with { markdown, truncated, cutShort }:
+  // `cutShort` when the answer stopped at the output token limit (CUT_SHORT_REASON).
   async summarize(segments, options = {}) {
     const { body, truncated } = buildSummaryRequest(segments, options);
     if (this.useThinkingConfig) body.generationConfig.thinkingConfig = { thinkingLevel: 'low' };
@@ -242,11 +260,13 @@ export class GeminiSummarizer {
     let buffer = '';
     let out = '';
     let usage = null;
+    let finishReason = null;
     const take = (line) => {
       if (!line.startsWith('data:')) return;
       try {
         const chunk = JSON.parse(line.slice(5));
         usage = chunk.usageMetadata ?? usage;
+        finishReason = chunk.candidates?.[0]?.finishReason ?? finishReason;
         const parts = chunk.candidates?.[0]?.content?.parts || [];
         const piece = parts
           .filter((p) => !p.thought)
@@ -281,6 +301,6 @@ export class GeminiSummarizer {
 
     const markdown = cleanSummary(out);
     if (!markdown) throw new MessageError('error.summaryInvalid');
-    return { markdown, truncated };
+    return { markdown, truncated, cutShort: finishReason === CUT_SHORT_REASON };
   }
 }

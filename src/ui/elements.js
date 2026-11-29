@@ -105,6 +105,7 @@ const IDS = [
   'summaryDelete',
   'summaryDetails',
   'summaryTruncated',
+  'summaryCutShort',
   'summaryContent',
   'questionsPanel',
   'questionsEmpty',

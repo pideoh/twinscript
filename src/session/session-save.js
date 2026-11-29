@@ -15,10 +15,10 @@
 //   segments: [{ id, at, elapsed, src, tgt, lang?, tgts?, speaker? }],
 //   recordings: [{ id, startedAt, elapsedStart, durationMs, mime }],
 //   summaries: [{ id, templateId, templateName, length, language, createdAt, markdown, model, truncated,
-//                 segmentCount }] (oldest first),
+//                 cutShort?, segmentCount }] (oldest first),
 //   summary?: { overview, keyPoints, decisions, actionItems: [{ task, owner, due }], truncated,
 //               generatedAt, model, segmentCount } (the one summary an earlier version kept),
-//   questions: [{ id, question, answer, model, createdAt, truncated }] (oldest first) }
+//   questions: [{ id, question, answer, model, createdAt, truncated, cutShort }] (oldest first) }
 // With a third language (langC), a segment also has `lang`, the code of the language it was
 // spoken in ('other' for none of the three), and `tgts: [{ lang, text }]`, one translation per
 // target language; `tgt` then holds those translations joined by line breaks, so everything that

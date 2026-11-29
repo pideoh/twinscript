@@ -7,6 +7,12 @@ description: What Twinscript does not do, or does only in part, during and after
 
 - Speaker labels, rebuilding the transcript and questions work only after a session, not while listening. Answers
   come from the transcript, so what was misheard is answered as heard; check a cited line when it matters.
+- A summary or a question sends the transcript in one request of at most 917,504 characters, set from the input limit
+  of the default translation model (gemini-3.5-flash-lite, 1,048,576 tokens) with room left for the rest of the
+  request and the answer. Beyond it the translations are left out first, then the middle of the meeting, and the
+  summary or answer then says it covers only part. A translation model chosen in the settings that takes less refuses
+  a long transcript with an error. A summary or answer that reaches the length limit of an answer stops there and
+  says it was cut short.
 - A rebuilt transcript is only as good as the recording: speech that was not recorded (recording turned off, a part
   that cannot be decoded) is missing from it. Its translations use the setting for other languages as it is when the
   rebuild starts.

@@ -89,12 +89,13 @@ test('a line without text is left out, and line breaks, colons in names and fake
 });
 
 test('a meeting too long to send is cut by the same rule as a summary: translations first, then the middle', () => {
-  const many = Array.from({ length: 2_000 }, (_, i) => ({
+  const filler = ' and so on'.repeat(20);
+  const many = Array.from({ length: 6_000 }, (_, i) => ({
     elapsed: i * 5_000,
-    src: `Sentence number ${i} of a long meeting.`,
-    tgt: `長い会議の${i}番目の文。`,
+    src: `Sentence number ${i}${filler} of a long meeting.`,
+    tgt: `長い会議の${i}番目の文。${'とても'.repeat(50)}`,
   }));
-  const noTranslations = transcriptForQuestion(many.slice(0, 1_000));
+  const noTranslations = transcriptForQuestion(many.slice(0, 3_000));
   assert.equal(noTranslations.truncated, false);
   assert.ok(!noTranslations.text.includes('=>'), 'translations are dropped first');
 
@@ -102,7 +103,7 @@ test('a meeting too long to send is cut by the same rule as a summary: translati
   assert.equal(cut.truncated, true);
   assert.ok(cut.text.length <= MAX_TRANSCRIPT_CHARS + 40);
   assert.match(cut.text, /^\[00:00:00\] Sentence number 0 /, 'the start is kept');
-  assert.match(cut.text, /Sentence number 1999 of a long meeting\.$/, 'the end is kept');
+  assert.match(cut.text, /Sentence number 5999 (and so on )+of a long meeting\.$/, 'the end is kept');
   assert.match(cut.text, /\n\[\.\.\. \d+ lines omitted \.\.\.\]\n/);
 
   const { body, truncated } = buildQuestionRequest({ segments: many, question: 'What was said?' });
@@ -323,6 +324,7 @@ test('an answer streams in, comes back with what the panel saves, and its usage 
     model: 'm-1',
     createdAt: 1234,
     truncated: false,
+    cutShort: false,
     usage: {
       version: 1,
       transcription: {},
@@ -404,4 +406,17 @@ test("without a fetch of its own, the asker calls the page's fetch as a function
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('an answer that stopped at the output token limit says it was cut short', async () => {
+  const fetch = async () =>
+    new Response(
+      sse('On Friday', { candidates: [{ content: { parts: [{ text: ' and' }] }, finishReason: 'MAX_TOKENS' }] }),
+      {
+        status: 200,
+      },
+    );
+  const result = await new GeminiAsker({ apiKey: 'KEY', model: 'm-1', fetch }).ask({ segments, question: 'When?' });
+  assert.equal(result.cutShort, true);
+  assert.equal(result.answer, 'On Friday and', 'what arrived is kept');
 });

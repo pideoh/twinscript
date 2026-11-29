@@ -296,6 +296,33 @@ test('a custom template is created, used, exported, deleted and imported back', 
   await close();
 });
 
+test('a summary that reached the length limit says it was cut short, and keeps saying so after a reload', async () => {
+  const { page, errors, close } = await openApp('', { apiKey: 'test-key', record: false });
+  await finishedSession(page, 'Short meeting.');
+  const answers = [{ body: quickMarkdown('途中まで'), finishReason: 'MAX_TOKENS' }, { body: quickMarkdown('全部。') }];
+  await mockSummary(page, () => answers.shift());
+  await page.click('#summarize');
+  await summarized(page, 1);
+  assert.equal(
+    await page.textContent('#summaryCutShort:not([hidden])'),
+    '回答の長さの上限に達したため、この要約は途中で終わっています。',
+  );
+  assert.ok(await page.locator('#summaryTruncated').isHidden());
+
+  await page.click('#summarize');
+  await summarized(page, 2);
+  assert.ok(await page.locator('#summaryCutShort').isHidden(), 'a whole summary has no note');
+
+  await saved(page);
+  await reload(page);
+  await showTab(page, 'summary');
+  await page.waitForSelector('#summary:not([hidden])');
+  await page.selectOption('#summaryHistory', { index: 1 }); // newest first: the cut one is older
+  await page.waitForSelector('#summaryCutShort:not([hidden])');
+  assert.deepEqual(errors, []);
+  await close();
+});
+
 test('a failed summary request leaves the earlier summaries in place and says why', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key', record: false });
   await finishedSession(page, 'Short meeting.');
