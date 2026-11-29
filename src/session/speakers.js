@@ -36,6 +36,12 @@
 // requests made because an answer was not whole are bounded per stretch (answerStep), and a part
 // taken short always reaches MIN_STEP_MS past its overlap, so the parts always move on.
 //
+// How much audio the service handles in one answer varies along a recording (measured: 25-minute
+// parts were taken to about 6 minutes, 15-minute parts were whole). So the longest part sent is
+// one current maximum (nextPartMax): it starts at PART_MAX_MS and only shrinks, to half of what was
+// sent after an answer that is cut off, and to SHORT_ANSWER_FACTOR times what was taken after an
+// answer gone on from (not below MIN_PART_MS); later parts keep it.
+//
 // Words keep their text (in memory only), so the same pass can also make a new transcript
 // (src/session/recording-transcript.js). A word the model gave no speaker is kept with no label: it
 // is never matched to a speaker, but its text is not lost.
@@ -102,6 +108,15 @@ export const TAIL_MIN_MS = 60_000;
 // taken as it came. The measured failures happened once per part, so three leave room for a second
 // failure at the new cut and one more try, and cap a stretch at about four times the price of a part.
 export const MAX_EXTRA_REQUESTS = 3;
+// After an answer is taken short and gone on from, the parts after it are at most this many times
+// the length it was taken to: near what the service just handled, with room for it to handle more.
+// Sending the full length again threw most of it away (measured: 25 minutes sent, 6 taken, twice).
+// To be measured against the service (1, 1.5 and 2).
+export const SHORT_ANSWER_FACTOR = 1.5;
+// Parts are not made shorter than this after an answer taken short: each part repeats an overlap
+// and the reference clips (up to about 3 minutes with 8 speakers), so shorter parts would send more
+// of those than of the recording. The shortest answer seen stopped after about 5 minutes.
+export const MIN_PART_MS = 5 * 60_000;
 
 // ---------- answers ----------
 
@@ -282,6 +297,31 @@ export function planParts(totalMs, { maxMs = PART_MAX_MS, overlapMs = OVERLAP_MS
 export function nextPart(startMs, totalMs, { maxMs = PART_MAX_MS, overlapMs = OVERLAP_MS } = {}) {
   const length = Math.max(maxMs, overlapMs + 1000);
   return { startMs, endMs: Math.min(totalMs, startMs + length) };
+}
+
+/** A shorter cut of a part `sentMs` long: half of it, but at least an overlap and MIN_STEP_MS, so it moves on. */
+export function halfCut(sentMs, { overlapMs = OVERLAP_MS, minStepMs = MIN_STEP_MS } = {}) {
+  return Math.max(overlapMs + minStepMs, Math.floor(sentMs / 2));
+}
+
+/**
+ * The longest part to send from now on, given the current maximum `maxMs` and what came of the last
+ * request (sentMs: the length of its part; takenMs: how far into it the answer was taken):
+ *   reason 'incomplete' (the answer was cut off): halfCut(sentMs);
+ *   reason 'words' or 'labels', for an answer the next part goes on from (step 'resume'): takenMs
+ *     times `factor`, at least MIN_PART_MS (and an overlap and MIN_STEP_MS), never above maxMs;
+ *   anything else ('whole', 'none', an answer taken as it came): maxMs.
+ * It never grows back: a part whose answer is whole keeps the length that worked.
+ */
+export function nextPartMax(
+  maxMs,
+  { reason, sentMs, takenMs },
+  { factor = SHORT_ANSWER_FACTOR, minPartMs = MIN_PART_MS, overlapMs = OVERLAP_MS, minStepMs = MIN_STEP_MS } = {},
+) {
+  if (reason === 'incomplete') return halfCut(sentMs, { overlapMs, minStepMs });
+  if (reason !== 'words' && reason !== 'labels') return maxMs;
+  const floor = Math.max(minPartMs, overlapMs + minStepMs);
+  return Math.min(maxMs, Math.max(floor, Math.round(takenMs * factor)));
 }
 
 // ---------- how far an answer is taken ----------

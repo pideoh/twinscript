@@ -224,7 +224,7 @@ part to the console, `[speakers]` followed by JSON with numbers only, never spee
 | Field | |
 | --- | --- |
 | `part`, `parts` | Which part, of how many (the count grows when an answer is taken short) |
-| `durationMs`, `referenceMs` | Length of the part, and of the reference clips sent before it |
+| `maxMs`, `durationMs`, `referenceMs` | The longest the part could be (shorter after an answer cut off or taken short), the length of the part, and of the reference clips sent before it |
 | `taken` | How far the answer was taken (`takenMs` into the part) and why: `reason` is `whole`, `words` (they stop `wordsMs` into the part with sound after them), `labels` (they stop `labelsMs` into the part, before `tailWords` unlabelled words) or `none` (no labels); `step` is `take`, `resume` (the next part starts there), `retry` (asked again with a shorter cut), `keep` (taken as it came) or `keepFirst` (this answer is not used: the first one for that part is taken as it came). A part asked again logs one line per answer |
 | `words`, `unknownWords` | Words in the part, and those left without a speaker |
 | `speakers` | Speakers heard in the part |
