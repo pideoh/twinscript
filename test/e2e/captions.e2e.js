@@ -25,6 +25,17 @@ test('the two languages can never be the same', async () => {
   await close();
 });
 
+// Presses the caption window's own close button and waits until the window is gone. The click closes
+// the page it is made in, so Playwright can report it as failed ("page has been closed") when the
+// window goes before the click has returned: that is the click having worked.
+const closeOverlay = (overlay) =>
+  Promise.all([
+    overlay.waitForEvent('close'),
+    overlay.click('.overlay-close').catch((error) => {
+      if (!overlay.isClosed()) throw error;
+    }),
+  ]);
+
 test('finished sentences stay in the caption zone while the next ones are spoken', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key', interimTranslate: false });
   await mockGemini(page, [
@@ -355,7 +366,7 @@ test(
     await overlay.waitForFunction(() => document.querySelector('.seg .tgt')?.textContent === '訳:Shown in the window.');
     assert.deepEqual(await overlay.locator('.seg .src').allTextContents(), ['Shown in the window.', 'Still talking']);
 
-    await Promise.all([overlay.waitForEvent('close'), overlay.click('.overlay-close')]);
+    await closeOverlay(overlay);
     await page.locator('#now').waitFor({ state: 'attached' });
     assert.deepEqual(await page.locator('#now .seg .src').allTextContents(), ['Shown in the window.', 'Still talking']);
     assert.ok(
@@ -394,7 +405,7 @@ test(
     await page.click('#settings button[value=ok]');
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('rt-settings')).captionFontSize === 32);
 
-    await Promise.all([overlay.waitForEvent('close'), overlay.click('.overlay-close')]);
+    await closeOverlay(overlay);
     await reload(page);
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('rt-settings')));
     assert.equal(stored.captionFontSize, 32);
