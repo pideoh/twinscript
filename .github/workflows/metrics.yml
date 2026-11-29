@@ -1,7 +1,6 @@
 # Once a week, records the repository's views, clones, referrers, stars and release downloads as CSV files
 # in a secret gist of the maintainer (scripts/record-metrics.mjs). GitHub keeps views and clones for 14
-# days only. The figures are for the maintainer, so they are not kept in this public repository; the
-# gist's id is the secret METRICS_GIST_ID. A secret gist is unlisted, not private.
+# days only. The gist's id is the secret METRICS_GIST_ID. A secret gist is unlisted, not private.
 #
 # Uses RELEASE_PR_TOKEN, the token release.yml already has. For this workflow it needs "Administration:
 # read" on the repository for the traffic figures, which the workflow's own token cannot read, and the
