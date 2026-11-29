@@ -113,7 +113,9 @@ test('a test after one that emulated a viewport gets another app, at the usual s
   const { page, close } = await openApp('');
   second = desktopOf(page).app;
   assert.ok(second !== first, 'a new app');
-  assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight]), launchSize);
+  // Its own size at launch: on a screen lower than the viewport, two launches can differ by a few pixels.
+  assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight]), desktopOf(page).size);
+  assert.equal(desktopOf(page).size[0], launchSize[0], 'as wide as the first app, not the emulated 600');
   await close();
 });
 
