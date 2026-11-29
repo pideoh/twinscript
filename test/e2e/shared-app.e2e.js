@@ -101,7 +101,7 @@ test('the next test of the file gets the same app with none of it', reused, asyn
     database: false,
     initScript: null,
     key: '',
-    size: launchSize,
+    size: desktopOf(page).size,
   });
   assert.equal(page.listenerCount('dialog'), 0, 'no dialog handler of the earlier test');
   assert.deepEqual(await app.evaluate(() => globalThis.e2eDownloads), []);
