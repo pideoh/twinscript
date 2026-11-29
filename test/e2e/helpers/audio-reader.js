@@ -182,20 +182,53 @@ export const decodeAcrossGap = (page, bytes, { at, gap }) =>
 
 // Decodes `bytes` both ways in the page and compares them: { pieces (null: not read in pieces),
 // source (what the library reported: codec, first timestamp, first decoded sample, duration, rate),
-// wholeLength, piecesLength, lagStart, lagEnd (the shift that matches best near the start and near
-// the end, in 16 kHz samples), snrDb (the whole decode against the difference over the middle, at the
-// shift found at the start) }.
+// gaps (where the container's timestamps jump forward: [{ at, silence }] in seconds, as findGaps
+// gives them), wholeLength (decodeAudioData), silence (the gaps' total, in 16 kHz samples),
+// piecesLength, lagStart, lagEnd (the shift that matches best near the start and near the end, in
+// 16 kHz samples), snrDb (the reference against the difference over the middle, at the shift found
+// at the start) }.
+// The reference is the whole decode with the container's gaps put in as silence: decodeAudioData
+// gives the audio back to back, while the reader keeps it at the container's time (issue #206). A
+// file without gaps is compared with the whole decode as it is. A recording made by MediaRecorder can
+// have one, and its bytes differ from run to run: in CI an MP4 once was 10 ms longer by its
+// timestamps than its audio, with the jump near the start, so the audio read in pieces was 160
+// samples later than the whole decode from the start to the end (issue #213).
 export const compareDecodes = (page, bytes, type = '') =>
   page.evaluate(
     async ({ bytes, type }) => {
-      const { readAudio } = await import('/src/session/audio-reader.js');
+      const { findGaps, opusSeconds, readAudio } = await import('/src/session/audio-reader.js');
       const { decodeWhole } = await import('/src/session/speaker-audio.js');
+      const lib = await import('/node_modules/mediabunny/dist/bundles/mediabunny.mjs');
       const blob = new Blob([new Uint8Array(bytes)], { type });
       const pieces = await readAudio(blob);
       const whole = await decodeWhole(blob);
       if (!pieces) return { pieces: null, wholeLength: whole.samples.length };
       const source = pieces.source;
-      const a = whole.samples;
+      // The packets' times as the container gives them (an Opus packet's length from the packet).
+      const input = new lib.Input({ source: new lib.BlobSource(blob), formats: lib.ALL_FORMATS });
+      const track = await input.getPrimaryAudioTrack();
+      const packets = [];
+      for await (const p of new lib.EncodedPacketSink(track).packets())
+        packets.push({
+          timestamp: p.timestamp,
+          duration: (track.codec === 'opus' && opusSeconds(p.data)) || p.duration,
+        });
+      input.dispose?.();
+      const gaps = findGaps(packets);
+      // Whole-decode sample m is the audio back to back from the first audio kept (what lies before
+      // time 0 is left out by both): a gap at `at` falls at m = at - that start.
+      const start = Math.max(0, source.firstSample);
+      let a = whole.samples;
+      let silence = 0;
+      for (const g of [...gaps].reverse()) {
+        const at = Math.max(0, Math.round((g.at - start) * 16000));
+        const n = Math.round(g.silence * 16000);
+        const gapped = new Int16Array(a.length + n);
+        gapped.set(a.subarray(0, at));
+        gapped.set(a.subarray(at), at + n);
+        a = gapped;
+        silence += n;
+      }
       const b = pieces.samples;
       const n = Math.min(a.length, b.length);
       // The shift with the least difference; for a periodic signal (the fake microphone's tone) several
@@ -223,7 +256,9 @@ export const compareDecodes = (page, bytes, type = '') =>
       return {
         pieces: true,
         source,
-        wholeLength: a.length,
+        gaps,
+        wholeLength: whole.samples.length,
+        silence,
         piecesLength: b.length,
         lagStart,
         lagEnd,
