@@ -160,8 +160,9 @@ There are no sections other than these seven: add none of your own, whatever the
         detailed:
           'Length: detailed. Keep about half of what was said: under each topic every point, reason, figure, example, term and quote, in as many bullets as that takes; leave out only repetition, fillers and asides. Give the last topics the same care as the first.',
       },
-      // Room for half of the longest transcript sent (MAX_TRANSCRIPT_CHARS in summarizer.js) and the
-      // model's thinking; under the 65,536 output tokens of gemini-3.5-flash-lite.
+      // Room for half of about an hour of speech with its translation (60,000 characters) and the
+      // model's thinking; under the 65,536 output tokens of gemini-3.5-flash-lite. Notes on a longer
+      // meeting can reach it: the summary then says it was cut short (summarizer.js).
       maxOutputTokens: 32_768,
     },
   ),

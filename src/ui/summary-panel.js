@@ -158,6 +158,7 @@ export function createSummaryPanel({
     }
     els.summaryDetails.hidden = !shown;
     els.summaryTruncated.hidden = !shown?.truncated;
+    els.summaryCutShort.hidden = !shown?.cutShort;
     showMarkdown(busy ? summarizing.text : (shown?.markdown ?? ''));
     renderSpeakerTools();
   }
@@ -207,7 +208,7 @@ export function createSummaryPanel({
     summarizing = { session: sess, text: '' };
     renderSummary();
     try {
-      const { markdown, truncated } = await summarizer.summarize(segments, {
+      const { markdown, truncated, cutShort } = await summarizer.summarize(segments, {
         template,
         length,
         language: langName(language) ?? 'English',
@@ -228,6 +229,7 @@ export function createSummaryPanel({
         markdown,
         model,
         truncated,
+        cutShort,
         segmentCount: segments.length,
       };
       sess.summaries = [...(sess.summaries ?? []), summary];

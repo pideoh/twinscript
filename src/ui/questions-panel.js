@@ -176,6 +176,7 @@ export function createQuestionsPanel({
     fillAnswer(answer, turn.answer, sess);
     body.append(answer);
     if (turn.truncated) body.append(note(t('questions.truncated'), 'summary-note turn-truncated'));
+    if (turn.cutShort) body.append(note(t('questions.cutShort'), 'summary-note turn-cut-short'));
     // Made from another transcript than the one shown (rebuilt or put back since): cited times may
     // not point at the same lines.
     if (!isPending && madeBeforeChange(sess, turn.createdAt)) {
@@ -293,8 +294,8 @@ export function createQuestionsPanel({
         },
       });
       if (isDeleted(sess)) return;
-      const { answer, createdAt, truncated } = result;
-      const turn = { id: uid(), question: result.question, answer, model, createdAt, truncated };
+      const { answer, createdAt, truncated, cutShort } = result;
+      const turn = { id: uid(), question: result.question, answer, model, createdAt, truncated, cutShort };
       sess.questions = [...questionsOf(sess), turn];
       pending.delete(sess);
       markDirty(sess); // the session record is surely on disk before its questions are read back

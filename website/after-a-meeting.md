@@ -36,6 +36,8 @@ examples and terms as the speaker gave them. Here it shows a quick summary:
 ![The Summary tab with a quick summary of a meeting: overview, key points, decisions and action items](/img/summary.png)
 
 Every summary is kept with the session, so you can switch between them, copy one as Markdown or download it as `.md`.
+A summary of only part of a long transcript, or one that reached the length limit of an answer, carries a note that
+says so.
 Your own templates are written under "Summary templates" in the settings, and export to and import from a JSON file.
 
 ## Questions about a meeting
@@ -53,8 +55,9 @@ and can be stopped. Here it has answered two questions:
   link: it opens the Transcript tab at that line and marks it for a moment.
 - Questions and answers are saved with the session and deleted with it; each one can be deleted on its own. A question
   that was stopped or failed is not saved and stays in the field to ask again.
-- A transcript too long to send whole is shortened in the middle, and the answer carries a note that it is based on
-  only part of the meeting.
+- A transcript too long to send whole is sent without its translations and, if it is still too long, shortened in the
+  middle; the answer then carries a note that it is based on only part of the meeting. An answer that reaches the
+  length limit of an answer carries a note that it was cut short. The limits are on the [Limitations](./limits) page.
 
 ## Speaker labels
 

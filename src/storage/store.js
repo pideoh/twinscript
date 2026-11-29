@@ -6,7 +6,7 @@
 //   summaries keyPath ['sessionId', 'id']: every summary made of a session, one record each
 //             (they can be made as often as wanted, so they stay out of the list of sessions).
 //   questions keyPath ['sessionId', 'id']: every question asked about a session and its answer, one
-//             record each: { sessionId, id, question, answer, model, createdAt, truncated }.
+//             record each: { sessionId, id, question, answer, model, createdAt, truncated, cutShort }.
 //   audio     auto-increment: recorded chunks { sessionId, recId, blob }.
 //   transcripts keyPath 'sessionId': the one transcript kept besides a session's own, once its
 //             transcript was rebuilt from the recording (src/session/rebuild.js): { sessionId, keptAt,
@@ -129,7 +129,7 @@ export function summaryFromRecord(record) {
 
 // The stored form of a question and its answer: only the fields of the layout above (what a
 // request used is counted in the session's usage, not here), and back.
-export const questionRecord = (sessionId, { id, question, answer, model, createdAt, truncated }) => ({
+export const questionRecord = (sessionId, { id, question, answer, model, createdAt, truncated, cutShort }) => ({
   sessionId,
   id,
   question,
@@ -137,6 +137,7 @@ export const questionRecord = (sessionId, { id, question, answer, model, created
   model,
   createdAt,
   truncated: !!truncated,
+  cutShort: !!cutShort,
 });
 export function questionFromRecord(record) {
   const { sessionId, ...entry } = record;

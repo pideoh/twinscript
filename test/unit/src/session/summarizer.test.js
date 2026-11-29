@@ -3,7 +3,9 @@ import { afterEach, test } from 'node:test';
 import {
   buildSummaryRequest,
   cleanSummary,
+  fitTranscript,
   GeminiSummarizer,
+  INPUT_TOKEN_LIMIT,
   LENGTH_RULES,
   legacySummaryToMarkdown,
   MAX_OUTPUT_TOKENS,
@@ -46,9 +48,13 @@ const partsOf = (body) => body.contents[0].parts.map((p) => p.text);
 test('the summary streams Markdown from the translation host with the key in a header, and is shown as it arrives', async () => {
   const calls = stubFetch(() => new Response(sse(answer.slice(0, 20), answer.slice(20)), { status: 200 }));
   const seen = [];
-  const { markdown, truncated } = await make().summarize(segments, { ...options, onDelta: (t) => seen.push(t) });
+  const { markdown, truncated, cutShort } = await make().summarize(segments, {
+    ...options,
+    onDelta: (t) => seen.push(t),
+  });
   assert.equal(markdown, answer);
   assert.equal(truncated, false);
+  assert.equal(cutShort, false);
   assert.deepEqual(seen, [answer.slice(0, 20), answer], 'each piece adds to the text so far');
   assert.match(
     calls[0].url,
@@ -205,12 +211,41 @@ test('a long transcript drops the translations first, then the middle, and says 
   assert.match(cut.text, /^\[00:00:00\] sentence 0 /);
   assert.match(cut.text, /sentence 99 x+$/);
   assert.match(cut.text, /\[\.\.\. \d+ lines omitted \.\.\.\]/);
-  assert.ok(MAX_TRANSCRIPT_CHARS >= 10_000);
+});
+
+test('the transcript sent is limited by what the model takes, less room for the prompt and the answer', () => {
+  assert.equal(INPUT_TOKEN_LIMIT, 1_048_576);
+  assert.equal(MAX_TRANSCRIPT_CHARS, 1_048_576 - 65_536 - 65_536, 'one character per token, the worst case');
+});
+
+test('a transcript just within the limit is sent whole; just beyond it, translations go first, then the middle', () => {
+  // "[00:00:00] " + src + "\n  => " + tgt
+  const seg = (tgtLength) => ({ elapsed: 0, src: 'a'.repeat(1000), tgt: 'b'.repeat(tgtLength) });
+  const exact = MAX_TRANSCRIPT_CHARS - 11 - 1000 - 6;
+  const within = transcriptForSummary([seg(exact)]);
+  assert.equal(within.text.length, MAX_TRANSCRIPT_CHARS);
+  assert.equal(within.truncated, false);
+  assert.match(within.text, /=> b+$/, 'the translation is kept');
+
+  const beyond = transcriptForSummary([seg(exact + 1)]);
+  assert.equal(beyond.truncated, false);
+  assert.equal(beyond.text, `[00:00:00] ${'a'.repeat(1000)}`, 'the translation is left out, the line kept');
+
+  // Without translations: exactly the limit is kept whole, one character more drops the middle.
+  const lines = (last) => [...Array.from({ length: 9 }, (_, i) => `${i}`.repeat(100_000)), 'z'.repeat(last)];
+  const edge = MAX_TRANSCRIPT_CHARS - 9 * 100_001;
+  assert.deepEqual(fitTranscript(lines(edge + 1), lines(edge)), { text: lines(edge).join('\n'), truncated: false });
+  const cut = fitTranscript(lines(edge + 2), lines(edge + 1));
+  assert.equal(cut.truncated, true);
+  assert.ok(cut.text.length <= MAX_TRANSCRIPT_CHARS);
+  assert.ok(cut.text.startsWith('0000'), 'the start is kept');
+  assert.ok(cut.text.endsWith('zzzz'), 'the end is kept');
+  assert.match(cut.text, /\n\[\.\.\. \d+ lines omitted \.\.\.\]\n/);
 });
 
 test('a truncated transcript is reported with the summary', async () => {
   const calls = stubFetch(() => new Response(sse(answer), { status: 200 }));
-  const long = Array.from({ length: 3000 }, (_, i) => ({ elapsed: i * 1000, src: 'x'.repeat(40), tgt: 'y' }));
+  const long = Array.from({ length: 20_000 }, (_, i) => ({ elapsed: i * 1000, src: 'x'.repeat(60), tgt: 'y' }));
   const { truncated } = await make().summarize(long, options);
   assert.equal(truncated, true);
   assert.ok(calls[0].body.contents[0].parts[0].text.length <= MAX_TRANSCRIPT_CHARS + 100);
@@ -343,4 +378,17 @@ test('a summary reports the usage of its last chunk with the model, and nothing 
   await summarizer.summarize(segments, options);
   await assert.rejects(summarizer.summarize(segments, options));
   assert.equal(reports.length, 1, 'no usage, no report');
+});
+
+test('a summary that stopped at the output token limit says it was cut short', async () => {
+  const end = (finishReason) =>
+    `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: ' and more' }] }, finishReason }] })}\n\n`;
+  stubFetch(
+    () => new Response(sse(answer) + end('MAX_TOKENS'), { status: 200 }),
+    () => new Response(sse(answer) + end('STOP'), { status: 200 }),
+  );
+  const cut = await make().summarize(segments, options);
+  assert.equal(cut.cutShort, true);
+  assert.equal(cut.markdown, `${answer} and more`, 'what arrived is kept');
+  assert.equal((await make().summarize(segments, options)).cutShort, false);
 });

@@ -8,6 +8,8 @@
 // - The transcript follows the summarizer's rule and budget (fitTranscript, MAX_TRANSCRIPT_CHARS in
 //   summarizer.js): translations are dropped first, then the middle of the meeting; the start and
 //   the end are kept. `truncated` says so, and the model is told to say that it saw only part.
+// - An answer that stopped at the output token limit (finishReason CUT_SHORT_REASON, as in the
+//   summarizer) is kept as it came; `cutShort` says so.
 // - Summaries: newest first, while they fit in MAX_SUMMARIES_CHARS; older ones are left out.
 // - Earlier turns: the last MAX_TURNS, and only while they fit in MAX_HISTORY_CHARS; the oldest are
 //   dropped first, a turn is kept whole or not at all.
@@ -23,7 +25,7 @@ import { RateLimitError } from '../translation/translator.js';
 import { MessageError } from '../ui/message-error.js';
 import { addTokens, emptyUsage } from '../usage/usage.js';
 import { formatElapsed } from './exporter.js';
-import { cleanSummary, fitTranscript, MAX_TRANSCRIPT_CHARS } from './summarizer.js';
+import { CUT_SHORT_REASON, cleanSummary, fitTranscript, MAX_TRANSCRIPT_CHARS } from './summarizer.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -281,7 +283,8 @@ export class GeminiAsker {
   }
 
   // input: see buildQuestionRequest, plus `onDelta(textSoFar)` called as the answer streams in and
-  // `signal`. Resolves with what the panel saves, { question, answer, model, createdAt, truncated },
+  // `signal`. Resolves with what the panel saves, { question, answer, model, createdAt, truncated,
+  // cutShort },
   // and `usage`: the usage record of this request (kind 'question'), or null when the API reported
   // none. It is the same request onUsage reported: count it once, through one or the other.
   async ask(input) {
@@ -318,11 +321,13 @@ export class GeminiAsker {
     let buffer = '';
     let out = '';
     let usage = null;
+    let finishReason = null;
     const take = (line) => {
       if (!line.startsWith('data:')) return;
       try {
         const chunk = JSON.parse(line.slice(5));
         usage = chunk.usageMetadata ?? usage;
+        finishReason = chunk.candidates?.[0]?.finishReason ?? finishReason;
         const piece = (chunk.candidates?.[0]?.content?.parts || [])
           .filter((p) => !p.thought)
           .map((p) => p.text || '')
@@ -362,6 +367,7 @@ export class GeminiAsker {
       model: this.model,
       createdAt: this.now(),
       truncated,
+      cutShort: finishReason === CUT_SHORT_REASON,
       usage: usage ? addTokens(emptyUsage(), 'question', this.model, usage) : null,
     };
   }
