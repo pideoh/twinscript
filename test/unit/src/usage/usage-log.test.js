@@ -11,7 +11,7 @@ import {
   pricesWith,
   priceText,
 } from '../../../../src/usage/usage-log.js';
-import { DAILY_KEY, dayKey, LIVE_MODEL } from '../../../../src/usage/usage-stats.js';
+import { DAILY_KEY, dayKey, LIVE_MODEL, readDaily } from '../../../../src/usage/usage-stats.js';
 
 const TRANSLATION = 'gemini-3.5-flash-lite';
 const DIARIZE = 'gemini-3.5-transcribe';
@@ -210,4 +210,51 @@ test('typed prices become overrides; those of models not shown are kept unless R
   assert.deepEqual(pendingOverrides(shown, stored, true), { [TRANSLATION]: { input: 1 } });
   assert.deepEqual(pendingOverrides({ [TRANSLATION]: { input: '' } }, undefined, false), {});
   assert.equal(pendingOverrides({ [TRANSLATION]: { input: 'abc' } }, stored, false), null, 'not a price');
+});
+
+test("deleting a session's usage removes its record and its amounts in the totals; later usage starts a partial record", () => {
+  const { log, storage, saved, recorded } = setup();
+  const sess = { ...blank(), createdAt: NOW, updatedAt: NOW };
+  const other = { ...blank(), createdAt: NOW, updatedAt: NOW };
+  log.recordUsage(sess, translation(100, 20));
+  log.recordUsage(other, translation(5, 1));
+  assert.ok(sess.usageDays[dayKey(NOW)], 'a session keeps what it added to each day');
+  saved.length = 0;
+  log.deleteUsage(sess);
+  assert.equal(sess.usage, undefined);
+  assert.equal(sess.usageDays, undefined);
+  assert.equal(sess.usageDeleted, true);
+  assert.deepEqual(saved, [sess]);
+  assert.equal(recorded(), 3);
+  const day = readDaily(storage.items[DAILY_KEY]).days[dayKey(NOW)];
+  assert.deepEqual(day.translation[TRANSLATION], { requests: 1, inputTokens: 5, outputTokens: 1 });
+
+  sess.activeMs = 1000;
+  log.recordUsage(sess, translation(1, 1));
+  assert.equal(sess.usageDeleted, undefined);
+  assert.equal(sess.usagePartial, true);
+});
+
+test("deleting a demo session's usage leaves the totals alone", () => {
+  const stored = JSON.stringify({ version: 1, days: { [dayKey(NOW)]: translation(10, 1) } });
+  const { log, storage } = setup({ storage: memoryStorage({ [DAILY_KEY]: stored }) });
+  const sess = { ...blank(), usage: translation(10, 1), demo: true, createdAt: NOW, updatedAt: NOW };
+  log.deleteUsage(sess);
+  assert.equal(storage.items[DAILY_KEY], stored);
+  assert.equal(sess.usageDeleted, true);
+});
+
+test("deleting all usage empties the totals and every session's record", () => {
+  const { log, storage, saved } = setup();
+  const a = { ...blank(), createdAt: NOW, updatedAt: NOW };
+  const b = { activeMs: 0, segments: [], createdAt: NOW }; // from before usage was counted
+  log.recordUsage(a, translation(10, 1));
+  saved.length = 0;
+  log.deleteAllUsage([a, b]);
+  assert.deepEqual(readDaily(storage.items[DAILY_KEY]).days, {});
+  assert.equal(a.usage, undefined);
+  assert.ok(a.usageDeleted && b.usageDeleted);
+  assert.deepEqual(saved, [a, b]);
+  log.deleteAllUsage([a, b]);
+  assert.deepEqual(saved, [a, b], 'sessions already without usage are not written again');
 });

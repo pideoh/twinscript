@@ -445,6 +445,15 @@ export default {
   'usage.demo': '演示',
   'usage.partial': '部分记录',
   'usage.noSessions': '没有已保存的会话',
+  'usage.col.delete': '删除',
+  'usage.deleteSession': '删除“{title}”的用量记录',
+  'usage.deleteSessionConfirm':
+    '删除“{title}”的用量记录？其数值将从列表和合计中移除。只会删除此应用中的记录，Google 已计费的金额不受影响。',
+  'usage.deleteAll': '删除所有用量记录',
+  'usage.deleteAllConfirm':
+    '删除所有用量记录？合计和每个会话的数值都将移除。只会删除此应用中的记录，Google 已计费的金额不受影响。',
+  'usage.deletedSession': '此会话的用量记录已删除。',
+  'usage.noRecords': '没有用量记录',
   'usage.unpriced': '{models} 未设置价格。其用量会显示，但不计入金额。可在设置中添加价格。',
   'usage.note': '金额是按所列付费层级价格（截至 {date}）的估算。使用免费 API 密钥不会产生费用。',
   'usage.customPrices': '部分价格已在设置中更改。',

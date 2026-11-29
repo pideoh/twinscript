@@ -1,13 +1,14 @@
 // What the usage screen shows: running totals per calendar day, kept apart from the sessions so that
 // deleting a session does not erase what was used, and the rows of the screen's tables. Pure functions,
 // DOM-free; usage records are those of src/usage/usage.js, prices those of src/usage/pricing.js.
+// Deleting a session's usage records (not the session) takes its amounts out of the totals as well.
 //
 // The daily totals are plain JSON, kept by the app in localStorage under DAILY_KEY:
 //   { version: 1, days: { 'YYYY-MM-DD': usage record } }
 // Days are calendar days in local time. Only the last KEEP_DAYS days are kept.
 
 import { costOf } from './pricing.js';
-import { addUsage, emptyUsage, TOKEN_KINDS } from './usage.js';
+import { addUsage, emptyUsage, subtractUsage, TOKEN_KINDS } from './usage.js';
 
 /** The live transcription model, whose usage is counted as listening time. Must match MODEL in transcriber.js. */
 export const LIVE_MODEL = 'gemini-3.5-transcribe-live';
@@ -76,6 +77,33 @@ export function addToDaily(daily, usage, now = Date.now()) {
   const key = dayKey(now);
   const days = { ...daily.days, [key]: addUsage(daily.days[key] ?? emptyUsage(), usage) };
   return pruneDaily({ ...daily, days }, now);
+}
+
+/**
+ * Takes one session's usage out of the daily totals. `usageDays` is what the session recorded on each day
+ * ({ 'YYYY-MM-DD': usage record }); each day loses exactly that. The rest of `usage`, recorded before
+ * sessions kept their days, was recorded between the days of `from` and `to` (the session's createdAt and
+ * updatedAt): it is taken from those days, earliest first, as far as they hold it. No day goes below zero.
+ * Returns new totals; read-only totals come back unchanged.
+ */
+export function removeFromDaily(daily, { usage, usageDays, from, to }) {
+  if (daily.readOnly) return daily;
+  const days = { ...daily.days };
+  let known = emptyUsage();
+  for (const [key, record] of Object.entries(usageDays && typeof usageDays === 'object' ? usageDays : {})) {
+    const used = readUsage(record);
+    if (!used) continue;
+    known = addUsage(known, used);
+    if (days[key]) days[key] = subtractUsage(days[key], used).left;
+  }
+  let rest = subtractUsage(readUsage(usage) ?? emptyUsage(), known).left;
+  const [first, last] = [dayKey(from), dayKey(to)];
+  for (const key of Object.keys(days)
+    .filter((k) => k >= first && k <= last)
+    .sort()) {
+    ({ left: days[key], rest } = subtractUsage(days[key], rest));
+  }
+  return { ...daily, days };
 }
 
 const sum = (records) => records.reduce((a, b) => addUsage(a, b), emptyUsage());
@@ -149,12 +177,13 @@ export function totalsRows(daily, prices, now = Date.now()) {
 
 /**
  * The rows of the sessions table, most recent first: { id, createdAt, title, recorded, partial, demo, view }.
- * A session without a usage record (made before usage was counted, or with one this version cannot read)
- * is `recorded: false` and has no view. partial: counting began after the session had already been used.
+ * A session whose usage records were deleted (`usageDeleted`) has no row. A session without a usage record
+ * (made before usage was counted, or with one this version cannot read) is `recorded: false` and has no view. partial: counting began after the session had already been used.
  * demo: the session was used in the demo mode, whose made-up usage is never added to the daily totals.
  */
 export function sessionRows(sessions, prices) {
-  return [...sessions]
+  return sessions
+    .filter((sess) => !sess.usageDeleted)
     .sort((a, b) => b.createdAt - a.createdAt)
     .map((sess) => {
       const usage = sess.usage ? readUsage(sess.usage) : null;

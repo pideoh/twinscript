@@ -18,6 +18,7 @@ import {
   periodTotals,
   pruneDaily,
   readDaily,
+  removeFromDaily,
   sessionRows,
   totalsRows,
   usageView,
@@ -193,6 +194,7 @@ test('the sessions table lists the most recent first and tells sessions without 
     { id: 'demo', createdAt: 2, title: 'Demo', usage: listening(1000), demo: true },
     { id: 'part', createdAt: 0, title: 'Again', usage: listening(1000), usagePartial: true },
     { id: 'newer', createdAt: -1, title: 'Newer', usage: { version: USAGE_VERSION + 1 } },
+    { id: 'deleted', createdAt: 4, title: 'Usage deleted', usageDeleted: true },
   ];
   const rows = sessionRows(sessions, PRICES);
   assert.deepEqual(
@@ -262,4 +264,31 @@ test('questions are a part of their own in the view, in the totals and in the to
   close(view.cost.total.usd, (21_000 * 0.3 + 300 * 2.5) / 1e6);
   const old = usageView({ version: USAGE_VERSION, transcription: {}, translation: {}, summary: {} }, PRICES);
   assert.deepEqual(old.question, { requests: 0, inputTokens: 0, outputTokens: 0 }, 'an older record reads as none');
+});
+
+test('a session whose usage is deleted leaves each day it recorded exactly what it added there', () => {
+  const [d1, d2] = [at(2026, 3, 1), at(2026, 3, 2)];
+  let daily = addToDaily(emptyDaily(), translation(100, 10), d1); // another session
+  daily = addToDaily(daily, translation(40, 4), d1);
+  daily = addToDaily(daily, translation(7, 1), d2);
+  const usage = addToDaily(addToDaily(emptyDaily(), translation(40, 4), d1), translation(7, 1), d2);
+  const sessionUsage = periodTotals(usage, d2).all;
+  const before = structuredClone(daily);
+  const after = removeFromDaily(daily, { usage: sessionUsage, usageDays: usage.days, from: d1, to: d2 });
+  assert.deepEqual(after.days[dayKey(d1)].translation[LITE], { requests: 1, inputTokens: 100, outputTokens: 10 });
+  assert.deepEqual(after.days[dayKey(d2)].translation[LITE], { requests: 0, inputTokens: 0, outputTokens: 0 });
+  assert.deepEqual(daily, before, 'the totals are not changed in place');
+});
+
+test('usage recorded before sessions kept their days comes out of the days the session was used, earliest first', () => {
+  const [d1, d2, d3] = [at(2026, 3, 1), at(2026, 3, 2), at(2026, 3, 3)];
+  let daily = addToDaily(emptyDaily(), listening(3000), d1);
+  daily = addToDaily(daily, listening(5000), d2);
+  daily = addToDaily(daily, listening(9000), d3); // after the session was last used
+  const after = removeFromDaily(daily, { usage: listening(6000), from: d1, to: d2 });
+  assert.equal(after.days[dayKey(d1)].transcription[LIVE_MODEL].listeningMs, 0);
+  assert.equal(after.days[dayKey(d2)].transcription[LIVE_MODEL].listeningMs, 2000);
+  assert.equal(after.days[dayKey(d3)].transcription[LIVE_MODEL].listeningMs, 9000);
+  const readOnly = { ...emptyDaily(), readOnly: true };
+  assert.equal(removeFromDaily(readOnly, { usage: listening(1), from: d1, to: d1 }), readOnly);
 });

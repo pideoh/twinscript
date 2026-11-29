@@ -482,6 +482,15 @@ export default {
   'usage.demo': 'Demo',
   'usage.partial': 'Partly recorded',
   'usage.noSessions': 'No saved sessions',
+  'usage.col.delete': 'Delete',
+  'usage.deleteSession': 'Delete the usage records of "{title}"',
+  'usage.deleteSessionConfirm':
+    'Delete the usage records of "{title}"? Its figures are removed from the list and from the totals. Only the records in this app are deleted; what Google has billed is not affected.',
+  'usage.deleteAll': 'Delete all usage records',
+  'usage.deleteAllConfirm':
+    'Delete all usage records? The totals and the figures of every session are removed. Only the records in this app are deleted; what Google has billed is not affected.',
+  'usage.deletedSession': 'The usage records of this session were deleted.',
+  'usage.noRecords': 'No usage recorded',
   'usage.unpriced':
     'No price is set for {models}. Its usage is shown but left out of the amounts. Add a price in Settings.',
   'usage.note':

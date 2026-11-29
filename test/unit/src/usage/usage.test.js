@@ -5,6 +5,7 @@ import {
   addTokens,
   addUsage,
   emptyUsage,
+  subtractUsage,
   USAGE_VERSION,
   usageFromMetadata,
 } from '../../../../src/usage/usage.js';
@@ -113,4 +114,20 @@ test('questions about a meeting are counted as a kind of their own, and records 
   assert.equal(usage.version, USAGE_VERSION, 'a new kind keeps the record version');
   const twice = addUsage(usage, addTokens(emptyUsage(), 'question', LITE, { promptTokenCount: 1 }));
   assert.deepEqual(twice.question[LITE], { requests: 2, inputTokens: 20_001, outputTokens: 150 });
+});
+
+test('taking one record out of another never goes below zero and says what could not be taken', () => {
+  const a = addListening(
+    addTokens(emptyUsage(), 'translation', LITE, { promptTokenCount: 100, candidatesTokenCount: 20 }),
+    LIVE,
+    5000,
+  );
+  const b = addListening(addTokens(emptyUsage(), 'summary', LITE, { promptTokenCount: 5 }), LIVE, 7000);
+  const before = structuredClone(a);
+  const { left, rest } = subtractUsage(a, b);
+  assert.deepEqual(left.transcription[LIVE], { listeningMs: 0 });
+  assert.deepEqual(left.translation[LITE], { requests: 1, inputTokens: 100, outputTokens: 20 });
+  assert.deepEqual(rest.transcription[LIVE], { listeningMs: 2000 });
+  assert.deepEqual(rest.summary[LITE], { requests: 1, inputTokens: 5, outputTokens: 0 }, 'a has no summaries');
+  assert.deepEqual(a, before, 'the arguments are not changed');
 });

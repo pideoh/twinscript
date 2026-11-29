@@ -73,7 +73,7 @@ test('a session shows its requests, tokens and estimated cost, and the totals ke
   const sessions = await cells(page, 'usageSessions');
   assert.equal(sessions.length, 1);
   assert.match(sessions[0][0], /^\d{4}-\d\d-\d\d \d\d:\d\d$/);
-  assert.deepEqual(sessions[0].slice(1), ['One is done.', listening[1], total[5]]);
+  assert.deepEqual(sessions[0].slice(1, 4), ['One is done.', listening[1], total[5]]);
   assert.match(await page.textContent('#usageNote'), /推定/);
   assert.equal(await page.getAttribute('#usageDialog a', 'href'), 'https://ai.google.dev/gemini-api/docs/pricing');
   await closeUsage(page);
@@ -169,7 +169,7 @@ test('a session saved before usage was counted shows "not recorded"', async () =
   await page.waitForSelector('#sessionList .session');
   await openUsage(page);
   const [row] = await cells(page, 'usageSessions');
-  assert.deepEqual(row.slice(1), ['An old meeting.', '記録なし']);
+  assert.deepEqual(row.slice(1, 3), ['An old meeting.', '記録なし']);
   assert.match(await page.textContent('#usageSessionNote'), /^記録なし/);
   assert.ok(await page.isHidden('#usageSessionWrap'), 'no zeros for a session that was not counted');
   assert.equal((await cells(page, 'usageTotals'))[0][2], '1', 'the totals were counted all the same');
@@ -269,6 +269,66 @@ test('the demo shows made-up usage for its session and never counts it in the to
   const [session] = await cells(page, 'usageSessions');
   assert.match(session[1], /デモ$/);
   assert.equal(await page.evaluate(() => localStorage.getItem('rt-usage')), null);
+  assert.deepEqual(errors, []);
+  await close();
+});
+
+test('the usage of one session, then all usage, is deleted after a confirmation that the bill is not affected', async () => {
+  const { page, errors, close } = await openApp('', { apiKey: 'test-key', interimTranslate: false });
+  await talk(page, ['One is done.']);
+  await page.click('#newSession');
+  await talk(page, ['Two is done.', 'Three is done.']);
+
+  await openUsage(page);
+  assert.equal((await cells(page, 'usageSessions')).length, 2);
+  assert.equal((await cells(page, 'usageTotals'))[0][2], '3');
+  const remove = page.locator('#usageSessions button').first();
+  assert.match(await remove.getAttribute('aria-label'), /Two is done\./);
+
+  // Declined: nothing changes.
+  let asked = '';
+  page.once('dialog', (d) => {
+    asked = d.message();
+    d.dismiss();
+  });
+  await remove.click();
+  assert.match(asked, /Two is done\./);
+  assert.match(asked, /Google の請求額は変わりません/);
+  assert.equal((await cells(page, 'usageSessions')).length, 2);
+  assert.equal((await cells(page, 'usageTotals'))[0][2], '3');
+
+  // Accepted: the row goes, its requests leave the totals, and the session on screen shows no figures.
+  page.once('dialog', (d) => d.accept());
+  await remove.click();
+  assert.deepEqual(
+    (await cells(page, 'usageSessions')).map((r) => r[1]),
+    ['One is done.'],
+  );
+  assert.equal((await cells(page, 'usageTotals'))[0][2], '1');
+  assert.match(await page.textContent('#usageSessionNote'), /利用記録は削除されています/);
+  assert.ok(await page.isHidden('#usageSessionWrap'), 'no zeros for a session whose usage was deleted');
+
+  // Kept after a reload.
+  await saved(page);
+  await closeUsage(page);
+  await reload(page);
+  await page.waitForSelector('#sessionList .session');
+  await openUsage(page);
+  assert.equal((await cells(page, 'usageSessions')).length, 1);
+  assert.equal((await cells(page, 'usageTotals'))[0][2], '1');
+
+  page.once('dialog', (d) => {
+    asked = d.message();
+    d.accept();
+  });
+  await page.click('#usageDeleteAll');
+  assert.match(asked, /Google の請求額は変わりません/);
+  assert.deepEqual(await cells(page, 'usageSessions'), [['利用記録はありません']]);
+  assert.deepEqual(
+    (await cells(page, 'usageTotals')).map((r) => r[2]),
+    ['0', '0', '0', '0'],
+  );
+  assert.ok(await page.isDisabled('#usageDeleteAll'));
   assert.deepEqual(errors, []);
   await close();
 });
