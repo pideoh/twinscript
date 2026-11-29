@@ -142,9 +142,8 @@ cannot be read or a change is refused, the run fails instead, and the update is 
 ## Repository metrics
 
 GitHub keeps views and clones for 14 days. Every Monday the `metrics` workflow records them, with referrers,
-stars and release downloads, as CSV files on the `metrics` branch (`scripts/record-metrics.mjs`). It uses
-the secret `RELEASE_PR_TOKEN`, which needs "Administration: read" for the traffic figures besides the
-permissions the release workflow uses.
+stars and release downloads (`scripts/record-metrics.mjs`). Where they are kept and what the workflow needs is
+in the comment at the top of `.github/workflows/metrics.yml`.
 
 ## Adding a display language
 
