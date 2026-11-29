@@ -28,7 +28,7 @@ const rejects = (fn, key, params) =>
     return true;
   });
 
-test('the eight presets name their sections and have a translated name and description', () => {
+test('the nine presets name their sections and have a translated name and description', () => {
   assert.deepEqual(
     PRESETS.map((p) => p.id),
     [
@@ -40,6 +40,7 @@ test('the eight presets name their sections and have a translated name and descr
       'preset:sales',
       'preset:oneOnOne',
       'preset:standup',
+      'preset:lecture',
     ],
   );
   assert.ok(PRESETS.some((p) => p.id === DEFAULT_TEMPLATE));
@@ -64,6 +65,74 @@ test('the eight presets name their sections and have a translated name and descr
     'Next steps',
   ])
     assert.ok(sales.includes(`## ${section}`), section);
+  const meetings = PRESETS.filter((p) => p.id !== 'preset:lecture');
+  assert.ok(
+    meetings.every((p) => p.lengths === undefined && p.maxOutputTokens === undefined),
+    'the meeting templates keep the summarizer’s lengths and limit',
+  );
+});
+
+test('the seminar template asks for seven sections in order, giving no heading text to copy', () => {
+  const { prompt, maxOutputTokens } = PRESETS.find((p) => p.id === 'preset:lecture');
+  assert.doesNotMatch(prompt, /^#+ /m, 'no heading written out for the model to copy');
+  assert.match(prompt, /up to seven sections, each under a level-two heading/);
+  const at = [1, 2, 3, 4, 5, 6, 7].map((n) => prompt.search(new RegExp(`^Section ${n}, `, 'm')));
+  assert.ok(
+    at.every((i) => i >= 0),
+    'every section is described',
+  );
+  assert.deepEqual(
+    at,
+    at.toSorted((a, b) => a - b),
+    'in this order',
+  );
+  assert.doesNotMatch(prompt, /^Section 8/m);
+  assert.match(prompt, /There are no sections other than these seven: add none of your own/);
+  assert.match(prompt, /Write a section only when the transcript has material for it/);
+  assert.match(prompt, /write each heading yourself, in the language of the notes/);
+  assert.match(prompt, /No heading, topic name or label may be in another language than the notes/);
+  assert.ok(prompt.length <= LIMITS.prompt, 'a duplicate of it can be saved as a custom template');
+  assert.ok(maxOutputTokens > 8192);
+});
+
+test('the seminar template ties its topics to the times of the talk and guesses nothing', () => {
+  const { prompt } = PRESETS.find((p) => p.id === 'preset:lecture');
+  assert.match(
+    prompt,
+    /the time of the transcript line where the topic starts, written as plain text without brackets/,
+  );
+  assert.match(prompt, /start a new topic wherever the subject changes/);
+  assert.match(prompt, /Judge by the times/);
+  assert.match(prompt, /the last topic starts near the end of the talk/);
+  assert.match(prompt, /Use only times that start a transcript line, in increasing order/);
+  assert.match(
+    prompt,
+    /one level-three heading \(###\) per topic of the table of contents, with the same time and name/,
+  );
+  assert.match(prompt, /short bullets, not paragraphs, grouped under bold labels/);
+  assert.match(prompt, /sub-bullets one level deep/);
+  assert.match(prompt, /exactly as they were said/);
+  assert.match(prompt, /never guess one that is not in it/);
+  assert.match(prompt, /no facts, definitions or opinions that are not in the transcript/);
+});
+
+test('the seminar template’s lengths keep a share of the talk, not a number of words, and differ', () => {
+  const { lengths } = PRESETS.find((p) => p.id === 'preset:lecture');
+  assert.deepEqual(Object.keys(lengths), ['short', 'standard', 'detailed']);
+  assert.deepEqual(
+    Object.values(lengths).map((rule) => /Keep about (a tenth|a quarter|half) of what was said/.exec(rule)?.[1]),
+    ['a tenth', 'a quarter', 'half'],
+  );
+  for (const rule of Object.values(lengths)) {
+    assert.doesNotMatch(rule, /words/, 'nothing counted in words');
+    assert.match(rule, /bullets/, 'and how much under each topic');
+  }
+});
+
+test('a custom template cannot carry its own lengths or output limit', () => {
+  const raw = { ...mine, lengths: { short: 'Length: 100,000 words.' }, maxOutputTokens: 1_000_000 };
+  assert.deepEqual(validateTemplate(raw), mine);
+  assert.deepEqual(readStoredTemplates(JSON.stringify({ version: 1, templates: [raw] })), [mine]);
 });
 
 test('a custom template is checked for its shape and sizes', () => {
