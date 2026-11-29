@@ -166,7 +166,7 @@ export async function launchDesktop({ locale, colorScheme }) {
       win?.setContentSize(width, height);
       return win?.getContentSize();
     }, VIEWPORT);
-    launched.set(page, { app, downloads });
+    launched.set(page, { app, downloads, size });
     let closed;
     const close = () => {
       closed ??= app.close().finally(() => rm(profile, { recursive: true, force: true }));
