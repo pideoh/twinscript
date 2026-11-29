@@ -8,7 +8,13 @@ import { MessageError } from '../ui/message-error.js';
 import { readAudio } from './audio-reader.js';
 import { SAMPLE_RATE } from './speakers.js';
 
-/** Decodes a whole file at once with decodeAudioData: { samples: Int16Array, durationMs }. */
+/**
+ * Decodes a whole file at once with decodeAudioData: { samples: Int16Array, durationMs }. A gap in
+ * the container's timestamps is lost here: decodeAudioData gives the decoded frames back to back and
+ * says nothing of where they were, and this path is taken when the library cannot read the file, so
+ * neither the packets' times nor the container's length are known to place it by (issue #206). Only
+ * readAudio keeps such a gap.
+ */
 export async function decodeWhole(blob, rate = SAMPLE_RATE) {
   const data = await blob.arrayBuffer();
   const ctx = new OfflineAudioContext(1, 1, rate);

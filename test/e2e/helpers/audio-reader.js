@@ -1,7 +1,7 @@
 // Reading audio files a piece at a time (src/session/audio-reader.js) against decoding them whole
 // (decodeWhole in src/session/speaker-audio.js), in the app's page: files made here (WAV, a silent
-// MP3, Ogg and WebM written by Mediabunny, recordings made by MediaRecorder from the fake microphone)
-// and the fixtures in test/fixtures/audio/.
+// MP3, Ogg and WebM written by Mediabunny, recordings made by MediaRecorder from the fake microphone,
+// a WebM whose timestamps jump forward) and the fixtures in test/fixtures/audio/.
 
 import { readFile } from 'node:fs/promises';
 
@@ -99,6 +99,85 @@ export const madeInPage = (page, wav, seconds = 1.5) =>
       return out;
     },
     { bytes: [...wav], seconds },
+  );
+
+// In the page: `wav` encoded to WebM/Opus by Mediabunny, then written again packet by packet with
+// every packet from `at` seconds on moved `gap` seconds later, as a recording whose timestamps jump
+// forward with no frame missing. { bytes, seconds (the container's length), moved (the new time of
+// the first packet moved) }.
+export const withGap = (page, wav, { at = 0.6, gap = 0.4 } = {}) =>
+  page.evaluate(
+    async ({ bytes, at, gap }) => {
+      const lib = await import('/node_modules/mediabunny/dist/bundles/mediabunny.mjs');
+      const audio = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(new Uint8Array(bytes).buffer);
+      const first = new lib.BufferTarget();
+      const encoding = new lib.Output({ format: new lib.WebMOutputFormat(), target: first });
+      const encoder = new lib.AudioBufferSource({ codec: 'opus', bitrate: 64000 });
+      encoding.addAudioTrack(encoder);
+      await encoding.start();
+      await encoder.add(audio);
+      await encoding.finalize();
+      const input = new lib.Input({ source: new lib.BufferSource(first.buffer), formats: [lib.WEBM] });
+      const track = await input.getPrimaryAudioTrack();
+      const decoderConfig = await track.getDecoderConfig();
+      const target = new lib.BufferTarget();
+      const output = new lib.Output({ format: new lib.WebMOutputFormat(), target });
+      const source = new lib.EncodedAudioPacketSource('opus');
+      output.addAudioTrack(source);
+      await output.start();
+      let moved = null;
+      let meta = { decoderConfig };
+      for await (const packet of new lib.EncodedPacketSink(track).packets()) {
+        const late = packet.timestamp >= at;
+        if (late) moved ??= packet.timestamp + gap;
+        await source.add(late ? packet.clone({ timestamp: packet.timestamp + gap }) : packet, meta);
+        meta = undefined;
+      }
+      await output.finalize();
+      input.dispose?.();
+      const check = new lib.Input({ source: new lib.BufferSource(target.buffer), formats: [lib.WEBM] });
+      const seconds = await (await check.getPrimaryAudioTrack()).computeDuration();
+      check.dispose?.();
+      return { bytes: [...new Uint8Array(target.buffer)], seconds, moved };
+    },
+    { bytes: [...wav], at, gap },
+  );
+
+// Decodes `bytes` (a file whose audio jumps `gap` seconds forward at `at` seconds, as withGap makes
+// it) both ways in the page: { length (read in pieces, 16 kHz samples), wholeLength (decodeAudioData,
+// which gives the audio back to back), gapPeak (the loudest sample well inside the gap), snrBeforeDb,
+// snrAfterDb (the audio read in pieces against the whole decode: before the gap at the same time,
+// after it `gap` seconds later) }.
+export const decodeAcrossGap = (page, bytes, { at, gap }) =>
+  page.evaluate(
+    async ({ bytes, at, gap }) => {
+      const { readAudio } = await import('/src/session/audio-reader.js');
+      const { decodeWhole } = await import('/src/session/speaker-audio.js');
+      const blob = new Blob([new Uint8Array(bytes)]);
+      const b = (await readAudio(blob)).samples;
+      const a = (await decodeWhole(blob)).samples;
+      const rate = 16000;
+      const snr = (from, to, lag) => {
+        let err = 0;
+        let sig = 0;
+        for (let i = Math.round(from * rate); i < Math.round(to * rate); i++) {
+          err += (a[i] - (b[i + lag] ?? 0)) ** 2;
+          sig += a[i] ** 2;
+        }
+        return 10 * Math.log10(sig / Math.max(err, 1e-9));
+      };
+      let gapPeak = 0;
+      for (let i = Math.round((at + 0.05) * rate); i < Math.round((at + gap - 0.05) * rate); i++)
+        gapPeak = Math.max(gapPeak, Math.abs(b[i]));
+      return {
+        length: b.length,
+        wholeLength: a.length,
+        gapPeak,
+        snrBeforeDb: snr(0.1, at - 0.05, 0),
+        snrAfterDb: snr(at + 0.05, a.length / rate - 0.1, Math.round(gap * rate)),
+      };
+    },
+    { bytes, at, gap },
   );
 
 // Decodes `bytes` both ways in the page and compares them: { pieces (null: not read in pieces),
