@@ -62,7 +62,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -83,9 +83,9 @@ jobs:
         with:
           path: ${{ runner.temp }}/electron-cache
           key: electron-${{ steps.electron.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
-      # Each job runs a third of the test files (Node's --test-shard). It is given through
+      # Each job runs a quarter of the test files (Node's --test-shard). It is given through
       # NODE_OPTIONS because Node reads it only before the file pattern, which the npm script ends with.
       - run: npm run test:e2e:desktop
         env:
-          NODE_OPTIONS: --test-shard=${{ matrix.shard }}/3
+          NODE_OPTIONS: --test-shard=${{ matrix.shard }}/4
           electron_config_cache: ${{ runner.temp }}/electron-cache
