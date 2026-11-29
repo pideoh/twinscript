@@ -1,0 +1,72 @@
+/* The default theme's brand colors set to the app's (the Primer tokens at the top of styles.css), in the
+   light theme (:root) and the dark theme (.dark). Each value is copied from the app token named in the
+   comment after it; test/unit/rules/site.test.js checks that they still agree. Everything else is the
+   default theme's. */
+
+:root {
+  --vp-c-brand-1: #0969da; /* --fgColor-accent */
+  --vp-c-brand-2: #0969da; /* --fgColor-link */
+  --vp-c-brand-3: #0969da; /* --bgColor-accent-emphasis */
+  --vp-c-brand-soft: #ddf4ff; /* --bgColor-accent-muted */
+  --vp-button-brand-border: #1f232826; /* --button-primary-borderColor-rest */
+  --vp-button-brand-text: #ffffff; /* --button-primary-fgColor-rest */
+  --vp-button-brand-bg: #1f883d; /* --button-primary-bgColor-rest */
+  --vp-button-brand-hover-border: #1f232826; /* --button-primary-borderColor-rest */
+  --vp-button-brand-hover-text: #ffffff; /* --button-primary-fgColor-rest */
+  --vp-button-brand-hover-bg: #1c8139; /* --button-primary-bgColor-hover */
+  --vp-button-brand-active-border: #1f232826; /* --button-primary-borderColor-rest */
+  --vp-button-brand-active-text: #ffffff; /* --button-primary-fgColor-rest */
+  --vp-button-brand-active-bg: #197935; /* --button-primary-bgColor-active */
+}
+
+.dark {
+  --vp-c-brand-1: #4493f8; /* --fgColor-accent */
+  --vp-c-brand-2: #4493f8; /* --fgColor-link */
+  --vp-c-brand-3: #1f6feb; /* --bgColor-accent-emphasis */
+  --vp-c-brand-soft: #388bfd1a; /* --bgColor-accent-muted */
+  --vp-button-brand-border: #ffffff26; /* --button-primary-borderColor-rest */
+  --vp-button-brand-text: #ffffff; /* --button-primary-fgColor-rest */
+  --vp-button-brand-bg: #238636; /* --button-primary-bgColor-rest */
+  --vp-button-brand-hover-border: #ffffff26; /* --button-primary-borderColor-rest */
+  --vp-button-brand-hover-text: #ffffff; /* --button-primary-fgColor-rest */
+  --vp-button-brand-hover-bg: #29903b; /* --button-primary-bgColor-hover */
+  --vp-button-brand-active-border: #ffffff26; /* --button-primary-borderColor-rest */
+  --vp-button-brand-active-text: #ffffff; /* --button-primary-fgColor-rest */
+  --vp-button-brand-active-bg: #2e9a40; /* --button-primary-bgColor-active */
+}
+
+/* Home: the hero's picture is a screenshot of the app, not a logo. It goes under the hero's text at
+   the width of the page, without the theme's blurred backdrop, so that it can be read. */
+.VPHero.has-image .container {
+  flex-direction: column;
+}
+
+.VPHero.has-image .main {
+  order: 1;
+  width: 100%;
+  max-width: none;
+}
+
+.VPHero .image {
+  order: 2;
+  margin: 32px 0 0;
+}
+
+.VPHero .image-container {
+  width: auto;
+  height: auto;
+  transform: none;
+}
+
+.VPHero .image-bg {
+  display: none;
+}
+
+.VPHero .image-src {
+  position: static;
+  transform: none;
+  max-width: 100%;
+  max-height: none;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}

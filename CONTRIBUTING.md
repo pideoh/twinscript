@@ -46,9 +46,18 @@ A pull request is ready for review when its checks are green: `test` (lint, unit
 macOS and Windows, each split into three jobs that run a third of the test files: `e2e-desktop (macos-latest, 1)`
 to `e2e-desktop (windows-latest, 3)`).
 
-- Tests come with every behavior change, and docs with every change users can see (README in English and Japanese, `docs/`).
+- Tests come with every behavior change, and docs with every change users can see: the website's pages in
+  `website/` (English, and Japanese under `website/ja/`), and the README in both languages only where it sums up.
 - No new dependencies. The one runtime dependency, Mediabunny (exact version, imported only by
-  `src/session/audio-reader.js`), and the dev dependencies are listed in `package.json`.
+  `src/session/audio-reader.js`), and the dev dependencies are listed in `package.json`. The website has its own
+  `website/package.json` (VitePress only, exact version), not needed to develop, test or build the app.
+
+To see the website while editing it (at the address `dev` prints; `run build` builds it as the `docs` check does):
+
+```sh
+npm --prefix website ci
+npm --prefix website run dev
+```
 - The rest is in the conventions listed above: where code and tests go, user-visible text, visual design, the desktop app.
 
 ## Issues, discussions and decisions
