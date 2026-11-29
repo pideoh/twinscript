@@ -10,6 +10,7 @@ import {
   CLIP_MS,
   CUT_MARGIN_MS,
   chooseClips,
+  halfCut,
   isSilence,
   LEAD_GAP_MS,
   MAX_EXTRA_REQUESTS,
@@ -17,8 +18,10 @@ import {
   MIN_OVERLAP_DECIDE_SHARE,
   MIN_OVERLAP_DECIDE_WORDS,
   MIN_OVERLAP_WORDS,
+  MIN_PART_MS,
   MIN_STEP_MS,
   mergeWords,
+  nextPartMax,
   numberSpeakers,
   OVERLAP_MS,
   PART_MAX_MS,
@@ -31,6 +34,7 @@ import {
   referenceLayout,
   resolvePart,
   SEGMENT_LEAD_MS,
+  SHORT_ANSWER_FACTOR,
   SILENCE_LEVEL,
   STOP_GAP_MS,
   STRAY_MS,
@@ -874,6 +878,45 @@ test('what is done with an answer: taken, gone on from, asked again once, or kep
   assert.equal(answerStep(take('none', false), { canRetry: false }), 'keep', 'the same cut gives the same answer');
   assert.equal(answerStep(take('words'), { extra: MAX_EXTRA_REQUESTS }), 'keep');
   assert.equal(answerStep(take('none', false), { extra: MAX_EXTRA_REQUESTS }), 'keep');
+});
+
+test('after an answer taken short, parts are sent near the length it was taken to, never longer than before', () => {
+  assert.equal(SHORT_ANSWER_FACTOR, 1.5);
+  const sentMs = PART_MAX_MS;
+  // As measured: labels for 6.1 minutes, words for 6.3 minutes, of 25.
+  assert.equal(nextPartMax(PART_MAX_MS, { reason: 'labels', sentMs, takenMs: 6.1 * MIN }), 9.15 * MIN);
+  assert.equal(nextPartMax(PART_MAX_MS, { reason: 'words', sentMs, takenMs: 6.3 * MIN }), 9.45 * MIN);
+  assert.equal(nextPartMax(PART_MAX_MS, { reason: 'words', sentMs, takenMs: 6 * MIN }, { factor: 2 }), 12 * MIN);
+  // Never longer than the current maximum: a part taken nearly whole leaves it as it is.
+  assert.equal(nextPartMax(10 * MIN, { reason: 'labels', sentMs: 10 * MIN, takenMs: 9 * MIN }), 10 * MIN);
+  assert.equal(nextPartMax(10 * MIN, { reason: 'words', sentMs, takenMs: 20 * MIN }), 10 * MIN);
+  // Never shorter than the minimum, which moves on past an overlap.
+  assert.equal(MIN_PART_MS, 5 * MIN);
+  assert.ok(MIN_PART_MS > OVERLAP_MS + MIN_STEP_MS);
+  assert.equal(nextPartMax(PART_MAX_MS, { reason: 'words', sentMs, takenMs: 100_000 }), MIN_PART_MS);
+  assert.equal(nextPartMax(PART_MAX_MS, { reason: 'words', sentMs, takenMs: 0 }), MIN_PART_MS);
+  assert.equal(
+    nextPartMax(PART_MAX_MS, { reason: 'words', sentMs, takenMs: 0 }, { minPartMs: 0 }),
+    OVERLAP_MS + MIN_STEP_MS,
+  );
+  // A maximum already below the minimum (after cut-off answers) is not raised.
+  assert.equal(nextPartMax(2 * MIN, { reason: 'labels', sentMs: 2 * MIN, takenMs: MIN }), 2 * MIN);
+});
+
+test('a whole answer or one without labels leaves the length; a cut-off answer halves what was sent', () => {
+  const sentMs = 20 * MIN;
+  assert.equal(nextPartMax(20 * MIN, { reason: 'whole', sentMs, takenMs: sentMs }), 20 * MIN);
+  assert.equal(
+    nextPartMax(9 * MIN, { reason: 'whole', sentMs: 9 * MIN, takenMs: 9 * MIN }),
+    9 * MIN,
+    'no growing back',
+  );
+  assert.equal(nextPartMax(20 * MIN, { reason: 'none', sentMs, takenMs: 0 }), 20 * MIN);
+  assert.equal(nextPartMax(PART_MAX_MS, { reason: 'incomplete', sentMs }), 10 * MIN);
+  assert.equal(nextPartMax(PART_MAX_MS, { reason: 'incomplete', sentMs: 2 * MIN }), OVERLAP_MS + MIN_STEP_MS);
+  // The shorter cut of a part asked again is the same half, and moves on too.
+  assert.equal(halfCut(sentMs), 10 * MIN);
+  assert.equal(halfCut(MIN), OVERLAP_MS + MIN_STEP_MS);
 });
 
 test('silence is told from sound by the level of the recording, across pieces', () => {

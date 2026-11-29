@@ -207,14 +207,22 @@ test('a session stopped and started again plays its recordings on one bar, from 
   const state = await playerState(page);
   near(state.seek.max, first.durationMs + second.durationMs, 1000, 'one bar over both, without the pause');
 
-  // Half a second before the end of the first, then on into the second.
-  await page.fill('#playerSeek', String(Math.max(0, first.durationMs - 500)));
+  // From the last whole second (the bar's step) at least half a second before the end of the first,
+  // then on into the second. The bar is in the recordings' audio, which is up to a quarter second
+  // shorter than the time the session counted for them (durationMs): this is still inside the first.
+  const from = Math.floor((first.durationMs - 500) / 1000) * 1000;
+  await page.fill('#playerSeek', String(from));
   await page.click('#playerToggle');
-  await playedPast(page, 1, 0.3);
+  // The first plays to its end, the second on from its start, and the bar (whole seconds, moved when
+  // the playing element reports its time) goes on past where playback began.
+  await page.waitForFunction((from) => {
+    const [one, two] = document.querySelectorAll('#player audio');
+    const bar = Number(document.getElementById('playerSeek').value);
+    return one.ended && !two.paused && two.currentTime > 0.3 && bar > from;
+  }, from);
   const after = await playerState(page);
   assert.equal(after.playing, 1);
   assert.ok(after.audios[0].paused, 'the first one is done');
-  assert.ok(after.seek.value >= first.durationMs - 100, 'the bar goes on across the boundary');
   await page.click('#playerToggle');
   await paused(page);
   assert.deepEqual(errors, []);
