@@ -26,6 +26,7 @@ browser, which is used for development and the browser tests. Usage and pricing 
 | `scripts/` | Tools: commit check, price update, metrics, macOS signing, what the browser tests cover (`e2e-coverage.mjs`), `tuning/` (replay and latency) |
 | `test/` | `unit/{src,app,scripts,rules}/`, `e2e/`, `desktop/`; see `test/README.md` |
 | `docs/` | Principles, tuning, API key guide, signing policy, the README's pictures |
+| `site/` | The website on GitHub Pages: plain HTML and CSS, published as it is (`.github/workflows/pages.yml`); its rules are checked in `test/unit/rules/site.test.js` |
 | `.github/workflows/` | Tests, release (release-please), preview build, price check, metrics, signing check |
 
 Every source file starts with a comment that says what it is for and what is not obvious about it. Read that
