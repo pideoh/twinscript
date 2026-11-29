@@ -1,0 +1,64 @@
+name: docs
+# The website (website/, built with VitePress) at https://pideoh.github.io/twinscript/. A pull request that
+# touches it is built, so that a broken link or config fails the check; a push to main deploys it. The
+# pictures come from docs/*.png (the site's build script copies them in), so they count as the site's too.
+on:
+  pull_request:
+    paths:
+      - "website/**"
+      - "docs/*.png"
+      - "README.md"
+      - "README.ja.md"
+      - ".github/workflows/docs.yml"
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - "docs/*.png"
+      - "README.md"
+      - "README.ja.md"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+# One deploy at a time, never cancelled half-way; a newer push to a pull request replaces its older run.
+concurrency:
+  group: docs-${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm --prefix website ci --no-audit
+      # Copies docs/*.png and icons/icon.svg into website/public/, then builds; a dead link fails it.
+      - run: npm --prefix website run build
+      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v6
+      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: website/.vitepress/dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
