@@ -38,9 +38,19 @@ test('finished sentences stay in the caption zone while the next ones are spoken
   const history = () => page.locator('#log .seg .src').allTextContents();
   assert.ok(await page.locator('#now').isHidden(), 'hidden while stopped');
 
+  // "One is" is on screen only until its sentence is finished, which can be sooner than a poll of the
+  // page comes round: the page itself notes what the transcript held at that moment.
+  await page.evaluate(() => {
+    globalThis.historyWhileSpoken = null;
+    new MutationObserver(() => {
+      if (globalThis.historyWhileSpoken) return;
+      if (document.querySelector('#nowList .seg.live .src')?.textContent !== 'One is') return;
+      globalThis.historyWhileSpoken = [...document.querySelectorAll('#log .seg .src')].map((el) => el.textContent);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
   await page.click('#toggle');
-  await page.waitForFunction(() => document.querySelector('#nowList .seg.live .src')?.textContent === 'One is');
-  assert.deepEqual(await history(), [], 'nothing moves into the transcript while it is being spoken');
+  const whileSpoken = await page.waitForFunction(() => globalThis.historyWhileSpoken);
+  assert.deepEqual(await whileSpoken.jsonValue(), [], 'nothing moves into the transcript while it is being spoken');
 
   await page.waitForFunction(() => document.querySelector('#nowList .seg.live .src')?.textContent === 'Four');
   assert.deepEqual(await zone(), ['Two is done.', 'Three is done.', 'Four'], 'the two latest finished sentences stay');

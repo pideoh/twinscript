@@ -73,4 +73,4 @@ npm run test:app   # デスクトップアプリの起動確認。実際にウ�
 
 [MIT](LICENSE)
 
-画面には Primer Primitives のデザイントークンと Octicons のアイコンを使っています（どちらも MIT、© GitHub Inc.）。詳しくは [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) を見てください。
+画面には Primer Primitives のデザイントークンと Octicons のアイコンを使っています（どちらも MIT、© GitHub Inc.）。要約のテンプレート「セミナー・講義ノート」は、[Fabric](https://github.com/danielmiessler/Fabric)（MIT）のパターンを一部もとにしています。詳しくは [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) を見てください。

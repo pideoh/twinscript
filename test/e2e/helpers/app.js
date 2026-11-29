@@ -2,7 +2,9 @@
 // server (random port) and its own Chrome, so Node's test runner can run the files in parallel.
 // Also the small readers every file uses (ready, reload, rows, saved, listening, ...).
 // With E2E_TARGET=desktop each page is the desktop app's window instead (see desktop.js), with the
-// same routes, init scripts and readers; no server or Chrome is started then.
+// same routes, init scripts and readers; no server or Chrome is started then. The tests of a file
+// share desktop apps, each brought back to a fresh launch's state between tests (desktop.js), so a
+// test sees what it would see in an app of its own; `fresh: true` gives it one.
 //
 // With E2E_COVERAGE=<directory>, each page openApp opens records Chrome's JavaScript coverage (block
 // level) and writes the part for the app's scripts (under /src/) to that directory as one JSON file,
@@ -17,7 +19,7 @@ import { after, afterEach, before } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { standInInstaller } from './bridge.js';
-import { DESKTOP, DESKTOP_ORIGIN, launchDesktop } from './desktop.js';
+import { DESKTOP, DESKTOP_ORIGIN, desktopApps } from './desktop.js';
 import { grantToken, TOKEN_ENDPOINT } from './gemini.js';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
@@ -65,9 +67,10 @@ async function writeCoverage(page) {
 // Registers before/after hooks and returns { openApp } bound to this file's server and browser.
 export function setup() {
   let server, browser, origin;
-  // Desktop apps still open. Each is quit when its test ends, so a file does not keep one app per
-  // test running (a Chrome context left open costs little; an app is a set of processes).
-  const apps = new Set();
+  // This file's desktop apps. When a test ends, each app it has is reset for the file's next test,
+  // or quit if the test failed (a Chrome context left open costs little; an app is a set of processes).
+  // With coverage recorded, each page has an app of its own, closed with the page.
+  const desktop = DESKTOP ? desktopApps() : null;
 
   before(async () => {
     if (DESKTOP) {
@@ -93,11 +96,11 @@ export function setup() {
   });
   after(async () => {
     await Promise.all([...recording.keys()].map(writeCoverage));
-    await Promise.all([...apps].map((app) => app.close()));
+    await desktop?.closeAll();
     await browser?.close();
     server?.close();
   });
-  afterEach(() => Promise.all([...apps].map((app) => app.close())));
+  afterEach((t) => desktop?.release(t.passed === true));
 
   // The UI is Japanese unless the test says otherwise (most assertions read Japanese text).
   // Settings are seeded on the first load of the tab only, so what the app saves survives a reload.
@@ -105,13 +108,12 @@ export function setup() {
   // memory and removes from storage (in a browser the key lasts only as long as the page). So it is
   // put back on every load, as if the user entered the key again after each reload.
   // `colorScheme` ('light' or 'dark') is what the page sees as prefers-color-scheme.
-  async function openApp(query = '', settings, init, { locale = 'en-US', colorScheme = 'light' } = {}) {
+  // `fresh: true` launches a desktop app of its own instead of one a previous test of the file used
+  // (for a test about starting the app, or to debug); it changes nothing in a browser.
+  async function openApp(query = '', settings, init, { locale = 'en-US', colorScheme = 'light', fresh = false } = {}) {
     let context, page, closer;
     if (DESKTOP) {
-      const app = await launchDesktop({ locale, colorScheme });
-      ({ context, page } = app);
-      closer = { close: () => app.close().finally(() => apps.delete(closer)) };
-      apps.add(closer);
+      ({ context, page, ...closer } = await desktop.open({ locale, colorScheme, fresh: fresh || !!COVERAGE_DIR }));
     } else {
       context = await browser.newContext({ permissions: ['microphone'], locale, colorScheme });
       page = await context.newPage();

@@ -28,8 +28,10 @@ played from your computer: nothing is sent anywhere.
 ## Summaries
 
 The Summary tab, next to the Transcript tab, summarizes a finished session with a template: quick summary, executive
-summary, meeting minutes, action items, customer meeting, sales call (BANT), 1:1, stand-up, or your own. You choose
-the length and the language it is written in. Here it shows a quick summary:
+summary, meeting minutes, action items, customer meeting, sales call (BANT), 1:1, stand-up, seminar / lecture notes, or
+your own. You choose the length and the language it is written in. Seminar / lecture notes are for a recorded talk:
+rather than a short summary, they give the outline with times and, topic by topic, the claims, reasons, figures,
+examples and terms as the speaker gave them. Here it shows a quick summary:
 
 ![The Summary tab with a quick summary of a meeting: overview, key points, decisions and action items](/img/summary.png)
 

@@ -219,6 +219,9 @@ export default {
   'template.oneOnOne.description': 'うまくいったこと、困っていること、フィードバック、成長、アクション',
   'template.standup.name': '朝会',
   'template.standup.description': '完了したこと、進行中のこと、困っていること',
+  'template.lecture.name': 'セミナー・講義ノート',
+  'template.lecture.description':
+    '講演の詳しいノート。概要、時刻つきの流れ、トピックごとの詳細、紹介されたもの、質疑応答、持ち帰れること、出てきた名前',
   'templates.title': '要約のテンプレート',
   'templates.help':
     'テンプレートは、要約にどの見出しを立て、それぞれに何を書くかを指示します。組み込みのテンプレートは複製して変更できます。',

@@ -74,4 +74,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECUR
 
 [MIT](LICENSE)
 
-The UI uses design tokens from Primer Primitives and icons from Octicons (both MIT, © GitHub Inc.); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+The UI uses design tokens from Primer Primitives and icons from Octicons (both MIT, © GitHub Inc.), and the seminar / lecture notes summary template is adapted in part from patterns of [Fabric](https://github.com/danielmiessler/Fabric) (MIT); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

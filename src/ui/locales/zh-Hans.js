@@ -206,6 +206,8 @@ export default {
   'template.oneOnOne.description': '进展顺利的事、困难、反馈、成长和待办事项',
   'template.standup.name': '站会',
   'template.standup.description': '已完成、进行中和阻碍',
+  'template.lecture.name': '研讨会/讲座笔记',
+  'template.lecture.description': '讲座的详细笔记：概述、带时间的大纲、各主题详情、展示的内容、问答、收获和提到的名称',
   'templates.title': '摘要模板',
   'templates.help': '模板告诉摘要要写哪些部分、每部分写什么。内置模板可以复制后修改。',
   'templates.builtIn': '内置',
