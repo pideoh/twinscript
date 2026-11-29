@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.20.0](https://github.com/pideoh/twinscript/compare/v0.19.0...v0.20.0) (2026-11-29)
+
+
+### Features
+
+* work out where a transcript's lines are in a session's recordings (logic) ([#207](https://github.com/pideoh/twinscript/issues/207)) ([0badfa9](https://github.com/pideoh/twinscript/commit/0badfa96fade8293b3fb31371a0e246f7fd0fd09))
+
+
+### Bug Fixes
+
+* go on from where an answer stops when a part of a recording comes back cut short or without speakers ([#210](https://github.com/pideoh/twinscript/issues/210)) ([81170b7](https://github.com/pideoh/twinscript/commit/81170b73312fd48070215ef5642e5989e37e847c))
+* keep the timing of a recording when it is decoded, also across a gap in it ([#208](https://github.com/pideoh/twinscript/issues/208)) ([a485ce1](https://github.com/pideoh/twinscript/commit/a485ce13462f78966219b3bcb32b395ee49f6d43))
+
 ## [0.19.0](https://github.com/pideoh/twinscript/compare/v0.18.1...v0.19.0) (2026-11-29)
 
 
