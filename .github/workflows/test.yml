@@ -104,6 +104,8 @@ jobs:
       - run: npm run test:e2e:desktop
         env:
           NODE_OPTIONS: --test-shard=${{ matrix.shard }}/4
+          # Prints why a desktop app was closed instead of being given to the next test.
+          E2E_DESKTOP_DEBUG: 1
 
   # The one check of this workflow a merge requires: it passes when every other job passed or was
   # skipped (a docs-only change), and fails when one failed or was cancelled. A job skipped as a

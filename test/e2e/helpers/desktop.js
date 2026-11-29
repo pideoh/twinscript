@@ -26,7 +26,7 @@
 // for the file's next test that asks for the same launch options (display language, color scheme).
 // Apps are never shared between files, which run in parallel. Brought back means: the test's
 // listeners, init scripts and routes (HTTP and WebSocket) removed; the window back on the 404 page,
-// at the size it was given at launch and zoom 1; the profile's storage (IndexedDB, localStorage, sessionStorage, cookies,
+// sized as at launch and at zoom 1; the profile's storage (IndexedDB, localStorage, sessionStorage, cookies,
 // caches) and HTTP cache cleared; downloads and the in-memory key store emptied; click-through off
 // and the global shortcuts on, as the main process starts them. Each part is then checked, and the
 // app is closed instead of kept when a check fails, when the test failed, or when the test did
@@ -111,9 +111,10 @@ function replaceMainProcess({ app, ipcMain, session }, { downloads, sep, channel
 }
 
 // Runs in the main process when a test is done with the app: what the main process keeps between
-// page loads goes back to its state at launch. `size` is the content size the window had then
-// (1280 x 720 unless the screen is smaller). Returns what could not be (empty when all could).
-async function resetMainProcess({ BrowserWindow, session }, { width, height, size }) {
+// page loads goes back to its state at launch. The window is sized as at launch: 1280 x 720, or what
+// the screen allows at that moment, which on a CI runner changes by a pixel or two while the tests
+// run. Returns what could not be reset (empty when all could) and the window's content size.
+async function resetMainProcess({ BrowserWindow, session }, { width, height }) {
   const problems = [];
   const windows = BrowserWindow.getAllWindows();
   if (windows.length !== 1 || globalThis.e2eWindowsOpened) problems.push('another window was opened');
@@ -121,16 +122,14 @@ async function resetMainProcess({ BrowserWindow, session }, { width, height, siz
   const [win] = windows;
   if (!win || win.isMinimized() || win.isMaximized() || win.isFullScreen() || !win.isVisible())
     problems.push('the window is not in its normal state');
-  if (problems.length) return problems;
+  if (problems.length) return { problems };
   globalThis.e2eDownloads = [];
   globalThis.e2eSecrets.clear();
   win.setContentSize(width, height);
   win.webContents.setZoomFactor(1);
   await session.defaultSession.clearStorageData();
   await session.defaultSession.clearCache();
-  const [w, h] = win.getContentSize();
-  if (w !== size[0] || h !== size[1]) problems.push(`the window is ${w} x ${h}, not ${size.join(' x ')}`);
-  return problems;
+  return { problems, size: win.getContentSize() };
 }
 
 const CHANNELS = {
@@ -275,7 +274,7 @@ async function dropWebSocketRoutes(target) {
 // Brings a shared app back to the state of a fresh launch (see the comment at the top). Throws
 // when that is not possible or cannot be confirmed; the caller then closes the app.
 async function reset(desktop, lease) {
-  const { app, page, context, profile, downloads, size } = desktop;
+  const { app, page, context, profile, downloads } = desktop;
   for (const undo of lease.overrides) undo();
   if (lease.lasting.size) throw new Error(`the test used ${[...lease.lasting].join(', ')}`);
   if (page.isClosed()) throw new Error('the window was closed');
@@ -298,8 +297,10 @@ async function reset(desktop, lease) {
     await window.captionOverlay.setClickThrough(false);
     await window.appShortcuts.setEnabled(true);
   });
-  const problems = await app.evaluate(resetMainProcess, { ...VIEWPORT, size });
+  const { problems, size } = await app.evaluate(resetMainProcess, VIEWPORT);
   if (problems.length) throw new Error(problems.join('; '));
+  desktop.size = size;
+  launched.get(page).size = size;
   await rm(downloads, { recursive: true, force: true });
   await mkdir(downloads);
   const left = await page.evaluate(async () => ({
