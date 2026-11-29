@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { MODEL } from '../../../../src/session/diarizer.js';
 import { linesFromWords, sessionTime, transcribeRecording } from '../../../../src/session/recording-transcript.js';
 import { LANGS } from '../../../../src/ui/langs.js';
+import { fakeDiarizer, partStartMs, synthAudio } from '../../../support/speaker-service.js';
 
 const lang = (code) => LANGS.find((l) => l.code === code);
 const JA = lang('ja-JP');
@@ -285,6 +286,34 @@ test('a recording in which no speaker could be told apart still gives its lines,
   });
   assert.deepEqual(result.segments, [{ id: 'id1', elapsed: 0, src: 'Hello there.', tgt: '訳:Hello there.' }]);
   assert.deepEqual(result.speakers, []);
+});
+
+test('a transcript has no hole where an answer for a part of the recording stopped early', async () => {
+  // About 15 minutes of two people talking in turns of 15 s, sent in parts of 10 minutes; the answer
+  // for the first part stops 290 s in.
+  const turns = Array.from({ length: 60 }, (_, i) => ({ speaker: i % 2, ms: 15_000 }));
+  const { pieces, truth } = synthAudio(turns);
+  const diarizer = fakeDiarizer({
+    edit: (words, request) => (request === 0 ? words.filter((w) => w.startMs < partStartMs(words) + 290_000) : words),
+  });
+  const result = await transcribeRecording({
+    pieces,
+    rate: 100,
+    langs: [JA, EN],
+    diarizer,
+    translator,
+    uid: ids(),
+    maxMs: 10 * 60_000,
+  });
+  assert.equal(diarizer.requests, 3);
+  // Every turn has its lines: a line starts within a second of each turn's start.
+  for (const turn of truth) {
+    assert.ok(
+      result.segments.some((s) => Math.abs(s.elapsed - turn.startMs) < 1000),
+      `a line at ${turn.startMs} ms`,
+    );
+  }
+  assert.equal(result.speakers.length, 2);
 });
 
 test('a recording without speech is an error', async () => {

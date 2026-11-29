@@ -11,8 +11,9 @@ import {
   uploadBytesRequest,
   uploadStartRequest,
 } from '../../../../src/session/diarizer.js';
+import { MAX_EXTRA_REQUESTS, MIN_STEP_MS, OVERLAP_MS } from '../../../../src/session/speakers.js';
 import { addTokens, emptyUsage } from '../../../../src/usage/usage.js';
-import { fakeDiarizer, RATE, synthAudio } from '../../../support/speaker-service.js';
+import { fakeDiarizer, partStartMs, RATE, synthAudio } from '../../../support/speaker-service.js';
 
 const KEY = 'placeholder-key'; // never a real key
 const HOST = 'https://generativelanguage.googleapis.com';
@@ -307,6 +308,206 @@ test('what decided each label is reported per part, with counts and no speech te
     assert.ok(label.overlapWords >= 20 && label.overlapShare === 1);
   }
   assert.ok(!JSON.stringify(reports).includes('"text"'), 'no text of the words');
+});
+
+// ---------- answers that are not whole ----------
+
+// The turns of `truth` that the words do not cover: less than 90 % of a turn's length lies in words.
+function uncovered(words, truth) {
+  return truth.filter((turn) => {
+    let ms = 0;
+    for (const w of words) ms += Math.max(0, Math.min(w.endMs, turn.endMs) - Math.max(w.startMs, turn.startMs));
+    return ms < 0.9 * (turn.endMs - turn.startMs);
+  });
+}
+// Every real speaker has one label, no label is used for two, and no word is left without one.
+function sameSpeakers(words, truth) {
+  const idOf = new Map();
+  for (const w of words) {
+    assert.notEqual(w.speaker, null, `a speaker at ${w.startMs} ms`);
+    const real = truth.find((t) => t.startMs <= w.startMs && w.endMs <= t.endMs)?.speaker;
+    if (real === undefined) continue;
+    if (!idOf.has(real)) idOf.set(real, w.speaker);
+    assert.equal(w.speaker, idOf.get(real), `at ${w.startMs} ms`);
+  }
+  assert.equal(new Set(idOf.values()).size, idOf.size);
+}
+const steps = (reports) => reports.map((r) => `${r.taken.reason} ${r.taken.step}`);
+// Answers whose words stop `ms` into the part (request time, after the clips).
+const stopAfter = (ms, requests = () => true) => ({
+  edit: (words, request) => {
+    if (!requests(request)) return words;
+    const from = partStartMs(words);
+    return words.filter((w) => w.startMs < from + ms);
+  },
+});
+const unlabelled = (words) => words.map((w) => ({ ...w, label: null }));
+
+test('an answer that stops early with speech after it is gone on from its last word, and the words cover the whole recording', async () => {
+  const { pieces, truth, totalMs } = synthAudio(conversation(60)); // about 15 minutes
+  // The first answer stops at 290 s of the 600 s sent, as measured.
+  const service = fakeDiarizer(stopAfter(290_000, (request) => request === 0));
+  const reports = [];
+  const progress = [];
+  const used = [];
+  const result = await labelSpeakers({
+    pieces,
+    rate: RATE,
+    diarizer: service,
+    maxMs: 10 * MIN,
+    onPart: (r) => reports.push(r),
+    onProgress: (p) => p.step === 'upload' && progress.push(`${p.part}/${p.parts}`),
+    onUsage: (u) => used.push(u),
+  });
+  assert.equal(service.requests, 3, 'one more than the two parts planned');
+  assert.equal(used.length, 3, 'every request is counted');
+  assert.deepEqual(steps(reports), ['words resume', 'whole take', 'whole take']);
+  assert.ok(Math.abs(reports[0].taken.takenMs - 289_000) <= 1000, 'taken up to just before the last word');
+  assert.deepEqual(progress, ['1/2', '2/3', '3/3'], 'the number of parts grows, never below the part shown');
+  assert.deepEqual(uncovered(result.words, truth), []);
+  assert.ok(result.words.at(-1).endMs > totalMs - 1000);
+  sameSpeakers(result.words, truth);
+});
+
+test('an answer that stops where the recording falls silent is whole', async () => {
+  // Eight minutes of speech, two and a half of silence across the end of the first part, then speech.
+  const turns = [...conversation(32), { speaker: null, ms: 150_000 }, ...conversation(10)];
+  const { pieces, truth } = synthAudio(turns);
+  const service = fakeDiarizer();
+  const reports = [];
+  const result = await labelSpeakers({
+    pieces,
+    rate: RATE,
+    diarizer: service,
+    maxMs: 10 * MIN,
+    onPart: (r) => reports.push(r),
+  });
+  assert.equal(service.requests, 2, 'the parts planned, and no more');
+  assert.deepEqual(steps(reports), ['whole take', 'whole take']);
+  assert.ok(reports[0].taken.wordsMs < 9 * MIN, 'the words of the first part stopped well before its end');
+  assert.deepEqual(uncovered(result.words, truth), []);
+});
+
+test('an answer whose labels stop early is used up to there, and the rest is labelled from there on', async () => {
+  const { pieces, truth } = synthAudio(conversation(60));
+  const service = fakeDiarizer({
+    edit: (words, request) =>
+      request === 0 ? words.map((w) => (w.startMs >= 200_000 ? { ...w, label: null } : w)) : words,
+  });
+  const reports = [];
+  const result = await labelSpeakers({
+    pieces,
+    rate: RATE,
+    diarizer: service,
+    maxMs: 10 * MIN,
+    onPart: (r) => reports.push(r),
+  });
+  assert.equal(service.requests, 3);
+  assert.deepEqual(steps(reports), ['labels resume', 'whole take', 'whole take']);
+  assert.ok(Math.abs(reports[0].taken.takenMs - 200_000) <= 500);
+  assert.equal(reports[0].unknownWords, 0, 'the unlabelled words of that answer are not kept');
+  // The reference clips and the overlap decide the speakers across the new joint.
+  assert.ok(reports[1].referenceMs > 0);
+  assert.deepEqual(
+    reports[1].labels.map((l) => l.by),
+    ['overlap', 'overlap'],
+  );
+  assert.equal(result.uncertain, false);
+  assert.deepEqual(uncovered(result.words, truth), []);
+  sameSpeakers(result.words, truth);
+});
+
+test('a few unlabelled words in the middle and at the end of an answer are kept without a speaker', async () => {
+  const { pieces } = synthAudio(conversation(30));
+  const service = fakeDiarizer({
+    edit: (words) => words.map((w, i) => ((i >= 100 && i < 106) || i >= words.length - 10 ? { ...w, label: null } : w)),
+  });
+  const reports = [];
+  const result = await labelSpeakers({ pieces, rate: RATE, diarizer: service, onPart: (r) => reports.push(r) });
+  assert.equal(service.requests, 1);
+  assert.deepEqual(steps(reports), ['whole take']);
+  assert.equal(result.words.filter((w) => w.speaker == null).length, 16);
+});
+
+test('a part without labels is asked once more with a shorter cut, and its labels are used', async () => {
+  const { pieces, truth } = synthAudio(conversation(30)); // about 7.5 minutes
+  const service = fakeDiarizer({ edit: (words, request) => (request === 0 ? unlabelled(words) : words) });
+  const reports = [];
+  const used = [];
+  const result = await labelSpeakers({
+    pieces,
+    rate: RATE,
+    diarizer: service,
+    onPart: (r) => reports.push(r),
+    onUsage: (u) => used.push(u),
+  });
+  assert.equal(service.requests, 3, 'the first part again at half the length, then the rest');
+  assert.equal(used.length, 3);
+  assert.deepEqual(steps(reports), ['none retry', 'whole take', 'whole take']);
+  const lengths = service.uploads.map((u) => (u.samples.length * 1000) / RATE);
+  assert.ok(Math.abs(lengths[1] - lengths[0] / 2) < 1000);
+  assert.deepEqual(service.removed, service.analyzed);
+  assert.deepEqual(uncovered(result.words, truth), []);
+  sameSpeakers(result.words, truth);
+});
+
+test('a part that comes back without labels twice keeps its words without a speaker, with two requests per part', async () => {
+  const { pieces, truth } = synthAudio(conversation(60));
+  const service = fakeDiarizer({ edit: unlabelled });
+  const reports = [];
+  const result = await labelSpeakers({
+    pieces,
+    rate: RATE,
+    diarizer: service,
+    maxMs: 10 * MIN,
+    requireSpeakers: false,
+    onPart: (r) => reports.push(r),
+  });
+  assert.equal(service.requests, 4);
+  assert.deepEqual(steps(reports), ['none retry', 'none keepFirst', 'none retry', 'none keepFirst']);
+  assert.ok(result.words.every((w) => w.speaker == null));
+  assert.deepEqual(uncovered(result.words, truth), [], 'the first, longer answers are kept');
+  // Labelling, which needs speakers, says none were found.
+  await assert.rejects(labelSpeakers({ pieces, rate: RATE, diarizer: fakeDiarizer({ edit: unlabelled }) }), {
+    key: 'error.speakersNone',
+  });
+});
+
+test('answers that keep stopping early move on by at least the minimum step and stop being asked again', async () => {
+  const { pieces, totalMs } = synthAudio(conversation(120)); // about 30 minutes, two parts planned
+  const service = fakeDiarizer(stopAfter(100_000));
+  const reports = [];
+  await labelSpeakers({ pieces, rate: RATE, diarizer: service, onPart: (r) => reports.push(r) });
+  // Three parts started where an answer stopped, then one is kept as it came; the same at the end.
+  assert.deepEqual(steps(reports), [
+    'words resume',
+    'words resume',
+    'words resume',
+    'words keep',
+    'words resume',
+    'words resume',
+    'words resume',
+    'words keep',
+  ]);
+  assert.equal(service.requests, 8);
+  assert.equal(MAX_EXTRA_REQUESTS, 3);
+  for (const r of reports.filter((r) => r.taken.step === 'resume')) {
+    assert.ok(r.taken.takenMs >= OVERLAP_MS + MIN_STEP_MS, 'each part moves on');
+  }
+  assert.ok(service.uploads.every((u) => u.samples.length > 0));
+  assert.ok(totalMs > 25 * MIN);
+});
+
+test('a shorter cut that comes back cut off keeps the first answer for that part', async () => {
+  const { pieces, truth } = synthAudio(conversation(30));
+  const service = fakeDiarizer({
+    edit: (words, request) => (request === 0 ? unlabelled(words) : words),
+    status: (request) => (request === 1 ? 'incomplete' : 'completed'),
+  });
+  const result = await labelSpeakers({ pieces, rate: RATE, diarizer: service, requireSpeakers: false });
+  assert.equal(service.requests, 2);
+  assert.deepEqual(uncovered(result.words, truth), []);
+  assert.ok(result.words.every((w) => w.speaker == null));
 });
 
 test('a recording without speech or without audio is an error', async () => {
