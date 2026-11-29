@@ -11,7 +11,14 @@ import {
   uploadBytesRequest,
   uploadStartRequest,
 } from '../../../../src/session/diarizer.js';
-import { MAX_EXTRA_REQUESTS, MIN_STEP_MS, OVERLAP_MS } from '../../../../src/session/speakers.js';
+import {
+  MAX_EXTRA_REQUESTS,
+  MIN_PART_MS,
+  MIN_STEP_MS,
+  OVERLAP_MS,
+  PART_MAX_MS,
+  SHORT_ANSWER_FACTOR,
+} from '../../../../src/session/speakers.js';
 import { addTokens, emptyUsage } from '../../../../src/usage/usage.js';
 import { fakeDiarizer, partStartMs, RATE, synthAudio } from '../../../support/speaker-service.js';
 
@@ -402,9 +409,16 @@ test('an answer whose labels stop early is used up to there, and the rest is lab
     maxMs: 10 * MIN,
     onPart: (r) => reports.push(r),
   });
-  assert.equal(service.requests, 3);
-  assert.deepEqual(steps(reports), ['labels resume', 'whole take', 'whole take']);
+  // The parts after it are one and a half times as long as what was taken: 5 minutes, not 10.
+  assert.equal(service.requests, 4);
+  assert.deepEqual(steps(reports), ['labels resume', 'whole take', 'whole take', 'whole take']);
   assert.ok(Math.abs(reports[0].taken.takenMs - 200_000) <= 500);
+  const next = Math.round(reports[0].taken.takenMs * SHORT_ANSWER_FACTOR);
+  assert.ok(Math.abs(next - 5 * MIN) <= 1000);
+  assert.deepEqual(
+    reports.map((r) => r.maxMs),
+    [10 * MIN, next, next, next],
+  );
   assert.equal(reports[0].unknownWords, 0, 'the unlabelled words of that answer are not kept');
   // The reference clips and the overlap decide the speakers across the new joint.
   assert.ok(reports[1].referenceMs > 0);
@@ -478,19 +492,16 @@ test('answers that keep stopping early move on by at least the minimum step and 
   const service = fakeDiarizer(stopAfter(100_000));
   const reports = [];
   await labelSpeakers({ pieces, rate: RATE, diarizer: service, onPart: (r) => reports.push(r) });
-  // Three parts started where an answer stopped, then one is kept as it came; the same at the end.
-  assert.deepEqual(steps(reports), [
-    'words resume',
-    'words resume',
-    'words resume',
-    'words keep',
-    'words resume',
-    'words resume',
-    'words resume',
-    'words keep',
-  ]);
-  assert.equal(service.requests, 8);
+  // Three parts started where an answer stopped, then one is kept as it came, again and again; after
+  // the first, the parts are of the shortest length an answer taken short leads to.
+  const stretch = ['words resume', 'words resume', 'words resume', 'words keep'];
+  assert.deepEqual(steps(reports), Array(5).fill(stretch).flat());
+  assert.equal(service.requests, 20);
   assert.equal(MAX_EXTRA_REQUESTS, 3);
+  assert.deepEqual(
+    reports.map((r) => r.maxMs),
+    [PART_MAX_MS, ...Array(19).fill(MIN_PART_MS)],
+  );
   for (const r of reports.filter((r) => r.taken.step === 'resume')) {
     assert.ok(r.taken.takenMs >= OVERLAP_MS + MIN_STEP_MS, 'each part moves on');
   }
@@ -518,4 +529,124 @@ test('a recording without speech or without audio is an error', async () => {
   await assert.rejects(labelSpeakers({ pieces: [], rate: RATE, diarizer: fakeDiarizer() }), {
     key: 'error.speakersNoAudio',
   });
+});
+
+// ---------- the length of the parts ----------
+
+// Minutes of audio sent, clips included.
+const sentMinutes = (service) => service.uploads.reduce((n, u) => n + u.samples.length, 0) / RATE / 60;
+
+// A service like the one measured on a 32.3-minute recording: a part over 23 minutes comes back with
+// labels for its first 6.1 minutes only (the first request) or words for its first 6.3 minutes only
+// (later ones); shorter parts come back whole.
+function measuredService() {
+  const service = fakeDiarizer({
+    edit: (words, request) => {
+      const from = partStartMs(words);
+      const partMs = (service.uploads[request].samples.length * 1000) / RATE - from;
+      if (partMs <= 23 * MIN) return words;
+      if (request === 0) return words.map((w) => (w.startMs >= from + 6.1 * MIN ? { ...w, label: null } : w));
+      return words.filter((w) => w.startMs < from + 6.3 * MIN);
+    },
+  });
+  return service;
+}
+
+test('after an answer labelled for 6 of 25 minutes, the next parts are near that length and less audio is sent', async () => {
+  const { pieces, truth, totalMs } = synthAudio(conversation(127));
+  assert.ok(Math.abs(totalMs - 32.4 * MIN) < 0.1 * MIN);
+
+  // Before: every part was sent at the full length again.
+  const before = measuredService();
+  const old = [];
+  await labelSpeakers({
+    pieces,
+    rate: RATE,
+    diarizer: before,
+    shortAnswerFactor: Number.POSITIVE_INFINITY,
+    onPart: (r) => old.push(r),
+  });
+  assert.deepEqual(steps(old), ['labels resume', 'words resume', 'whole take'], 'as measured');
+
+  const service = measuredService();
+  const reports = [];
+  const progress = [];
+  const result = await labelSpeakers({
+    pieces,
+    rate: RATE,
+    diarizer: service,
+    onPart: (r) => reports.push(r),
+    onProgress: (p) => p.step === 'upload' && progress.push(`${p.part}/${p.parts}`),
+  });
+  assert.deepEqual(steps(reports), ['labels resume', 'whole take', 'whole take', 'whole take', 'whole take']);
+  const next = Math.round(reports[0].taken.takenMs * SHORT_ANSWER_FACTOR);
+  assert.ok(Math.abs(next - 9.15 * MIN) < 0.1 * MIN);
+  assert.deepEqual(
+    reports.map((r) => r.maxMs),
+    [PART_MAX_MS, next, next, next, next],
+  );
+  assert.deepEqual(progress, ['1/2', '2/5', '3/5', '4/5', '5/5'], 'the count grows once, when the length changes');
+
+  const [was, now] = [sentMinutes(before), sentMinutes(service)];
+  assert.ok(was > 2.2 * (totalMs / MIN), `${was} minutes sent before`);
+  assert.ok(now < 0.85 * was, `${now} minutes sent now, ${was} before`);
+  assert.deepEqual(uncovered(result.words, truth), []);
+  assert.ok(result.words.at(-1).endMs > totalMs - 1000);
+  sameSpeakers(result.words, truth);
+});
+
+// Where the parts reported got to in the recording: each starts an overlap before the end of what
+// was used of the one before (a part asked again starts where it did).
+function reached(reports) {
+  let startMs = 0;
+  let endMs = 0;
+  let first = 0;
+  for (const r of reports) {
+    const { step, takenMs } = r.taken;
+    if (step === 'retry') {
+      first = r.durationMs;
+      continue;
+    }
+    endMs = startMs + (step === 'resume' ? takenMs : step === 'keepFirst' ? first : r.durationMs);
+    startMs = endMs - OVERLAP_MS;
+  }
+  return endMs;
+}
+
+test('whatever the factor and wherever answers stop, the parts move on to the end of the recording', async () => {
+  const { pieces, truth, totalMs } = synthAudio(conversation(160)); // about 41 minutes
+  for (const factor of [1, 1.5, 2]) {
+    for (const share of [0.2, 0.5, 0.9]) {
+      for (const stop of ['labels', 'words']) {
+        // Every answer stops `share` of the way into its part.
+        const service = fakeDiarizer({
+          edit: (words) => {
+            const from = partStartMs(words);
+            const cut = from + share * (words.at(-1).endMs - from);
+            if (stop === 'words') return words.filter((w) => w.startMs < cut);
+            return words.map((w) => (w.startMs >= cut ? { ...w, label: null } : w));
+          },
+        });
+        const reports = [];
+        const result = await labelSpeakers({
+          pieces,
+          rate: RATE,
+          diarizer: service,
+          shortAnswerFactor: factor,
+          requireSpeakers: false,
+          onPart: (r) => reports.push(r),
+        });
+        const name = `factor ${factor}, ${stop} stopping at ${share}`;
+        assert.ok(service.requests < 60, `${name}: ${service.requests} requests`);
+        assert.equal(reached(reports), totalMs, name);
+        // The words of an answer kept as it came stop where they stopped; labels leave them all.
+        if (stop === 'labels') assert.deepEqual(uncovered(result.words, truth), [], name);
+        // The length never grows, and an answer taken short never leads below the minimum.
+        const lengths = reports.filter((_, i) => reports[i - 1]?.taken.step !== 'retry').map((r) => r.maxMs);
+        lengths.forEach((ms, i) => {
+          assert.ok(ms >= MIN_PART_MS && ms <= (lengths[i - 1] ?? PART_MAX_MS), name);
+        });
+      }
+    }
+  }
 });
