@@ -229,6 +229,9 @@ export default {
   'template.oneOnOne.description': 'What went well, difficulties, feedback, growth and action items',
   'template.standup.name': 'Stand-up',
   'template.standup.description': 'Done, in progress and blockers',
+  'template.lecture.name': 'Seminar / lecture notes',
+  'template.lecture.description':
+    'Detailed notes of a talk: overview, outline with times, each topic in detail, what was shown, Q&A, takeaways and names mentioned',
   'templates.title': 'Summary templates',
   'templates.help':
     'A template tells the summary which sections to write and what goes in each. Built-in templates can be duplicated and changed.',

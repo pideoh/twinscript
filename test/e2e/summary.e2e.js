@@ -202,7 +202,7 @@ test('a custom template is created, used, exported, deleted and imported back', 
   const { page, errors, close } = await openApp('', { apiKey: 'test-key', record: false });
   await finishedSession(page, 'Board meeting.');
   await page.click('#openSettings');
-  assert.equal(await page.locator('#templateList li').count(), 8, 'the presets');
+  assert.equal(await page.locator('#templateList li').count(), 9, 'the presets');
   assert.ok(await page.locator('#templateExport').isDisabled(), 'nothing to export yet');
 
   // Saving without instructions says what is missing.
@@ -220,7 +220,7 @@ test('a custom template is created, used, exported, deleted and imported back', 
   await page.click('#templateSave');
   await page.waitForFunction(() => document.getElementById('templateEditor').hidden);
   assert.equal(await page.textContent('#templateStatus'), '「取締役会」を保存しました。');
-  assert.equal(await page.locator('#templateList li').count(), 9);
+  assert.equal(await page.locator('#templateList li').count(), 10);
 
   // Duplicating a preset opens it in the editor as a new template.
   await page.click('#templateList li:first-child button[aria-label="「クイック要約」を複製"]');
@@ -260,7 +260,7 @@ test('a custom template is created, used, exported, deleted and imported back', 
   );
   page.once('dialog', (d) => d.accept());
   await page.click('#templateList button[aria-label="「取締役会」を削除"]');
-  await page.waitForFunction(() => document.querySelectorAll('#templateList li').length === 8);
+  await page.waitForFunction(() => document.querySelectorAll('#templateList li').length === 9);
   assert.equal(await page.inputValue('#summaryTemplate'), 'preset:quick', 'the choice falls back to a preset');
   assert.match((await historyTexts(page))[0], / ・ 取締役会$/, 'the summary made with it is kept');
 
@@ -269,7 +269,7 @@ test('a custom template is created, used, exported, deleted and imported back', 
     mimeType: 'application/json',
     buffer: Buffer.from(exported.text),
   });
-  await page.waitForFunction(() => document.querySelectorAll('#templateList li').length === 9);
+  await page.waitForFunction(() => document.querySelectorAll('#templateList li').length === 10);
   assert.equal(await page.textContent('#templateStatus'), 'テンプレートを読み込みました: 新規 1 件、更新 0 件');
   assert.equal(await page.getAttribute('#templateStatus', 'data-variant'), 'info');
 
@@ -285,13 +285,13 @@ test('a custom template is created, used, exported, deleted and imported back', 
     await page.textContent('#templateStatus'),
     '読み込めませんでした: テンプレート 1: 「name」が 80 文字を超えています。',
   );
-  assert.equal(await page.locator('#templateList li').count(), 9);
+  assert.equal(await page.locator('#templateList li').count(), 10);
   await page.click('#settings button[value=ok]');
 
   // Custom templates survive a reload.
   await reload(page);
   await page.click('#openSettings');
-  assert.equal(await page.locator('#templateList li').count(), 9);
+  assert.equal(await page.locator('#templateList li').count(), 10);
   assert.deepEqual(errors, []);
   await close();
 });

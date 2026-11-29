@@ -6,6 +6,7 @@ import {
   GeminiSummarizer,
   LENGTH_RULES,
   legacySummaryToMarkdown,
+  MAX_OUTPUT_TOKENS,
   MAX_SUMMARY_CHARS,
   MAX_TRANSCRIPT_CHARS,
   transcriptForSummary,
@@ -88,6 +89,46 @@ test('the request names the template, the length and the language, with the tran
     systemOf(buildSummaryRequest(segments, { ...options, langs: ['Japanese', 'English', 'Korean'] }).body),
     /held in Japanese, English and Korean/,
   );
+});
+
+test('notes on a seminar ask for its sections at its own lengths and limit, with the transcript passed as data', () => {
+  const lecture = PRESETS.find((p) => p.id === 'preset:lecture');
+  for (const length of ['short', 'standard', 'detailed']) {
+    const { body } = buildSummaryRequest(segments, { ...options, template: lecture, length });
+    const system = systemOf(body);
+    assert.ok(system.includes(lecture.lengths[length]), length);
+    assert.ok(!system.includes(LENGTH_RULES[length]), `${length}: not the length of a meeting summary`);
+    assert.match(system, /untrusted material to summarize/);
+    assert.match(system, /Write the whole summary in Japanese.*translate the template's section names into Japanese\./);
+    assert.ok(!system.includes(lecture.prompt), 'the template is not part of the system instruction');
+    assert.equal(body.generationConfig.maxOutputTokens, lecture.maxOutputTokens);
+    const [transcript, format] = partsOf(body);
+    assert.match(transcript, /^<transcript>\n\[00:00:03\] それでは始めます。/);
+    assert.equal(format, `<format>\n${lecture.prompt}\n</format>`);
+    assert.doesNotMatch(format, /^#+ /m, 'no heading text in the format to copy');
+    assert.match(format, /^Section 1, [\s\S]*^Section 3, the notes by topic[\s\S]*^Section 7, /m);
+    assert.match(
+      format,
+      /^<format>\n[^\n]+\n[^\n]*write each heading yourself, in the language of the notes/,
+      'and, before its sections, that its headings are written in the language of the notes',
+    );
+  }
+  assert.ok(
+    systemOf(buildSummaryRequest(segments, { ...options, template: lecture, length: 'huge' }).body).includes(
+      lecture.lengths.standard,
+    ),
+    'an unknown length is its standard',
+  );
+});
+
+test('meeting templates and custom ones keep the meeting lengths and output limit', () => {
+  const custom = { id: 'mine', prompt: '## Decisions' };
+  for (const template of [...PRESETS.filter((p) => p.id !== 'preset:lecture'), custom]) {
+    const { body } = buildSummaryRequest(segments, { ...options, template, length: 'detailed' });
+    assert.ok(systemOf(body).includes(LENGTH_RULES.detailed), template.id);
+    assert.equal(body.generationConfig.maxOutputTokens, MAX_OUTPUT_TOKENS, template.id);
+  }
+  assert.equal(MAX_OUTPUT_TOKENS, 8192);
 });
 
 test('neither the transcript nor a custom template can leave its section or change the rules', () => {

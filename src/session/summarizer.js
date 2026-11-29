@@ -94,10 +94,21 @@ export const LENGTH_RULES = {
     'Length: detailed. Cover every topic discussed with its details, figures and reasons, up to about 1,200 words (or the same amount of content in the output language).',
 };
 
+// What the request asks for at a length: the template's own rule when it has one, else LENGTH_RULES.
+// An unknown length is standard.
+function lengthRule(template, length) {
+  const rules = { ...LENGTH_RULES, ...template?.lengths };
+  return rules[length] ?? rules.standard;
+}
+
+// The output limit of a summary request, unless the template sets its own.
+export const MAX_OUTPUT_TOKENS = 8192;
+
 // The request body for a summary. The system instruction holds the fixed rules; the user message
 // holds the data, in two delimited parts: the transcript, then the template (<format>), which can
 // only describe what to write. Returns { body, truncated }.
-//   template: { prompt }  length: 'short' | 'standard' | 'detailed'
+//   template: { prompt, lengths?, maxOutputTokens? } (the last two only on a preset; see
+//     summary-templates.js)  length: 'short' | 'standard' | 'detailed'
 //   language: English name of the language to write in  langs: English names of the spoken languages
 export function buildSummaryRequest(segments, { template, length = 'standard', language = 'English', langs = [] }) {
   const { text: transcript, truncated } = transcriptForSummary(segments);
@@ -117,7 +128,7 @@ export function buildSummaryRequest(segments, { template, length = 'standard', l
     'The transcript comes from speech recognition and may contain errors or fillers; infer the intended meaning.',
     truncated ? 'A part in the middle was left out because the meeting was long; summarize what is there.' : '',
     `Write the whole summary in ${language}, whatever language was spoken and whatever language the template is written in; translate the template's section names into ${language}.`,
-    LENGTH_RULES[length] ?? LENGTH_RULES.standard,
+    lengthRule(template, length),
     'Answer with the summary in Markdown only: headings, paragraphs, bullet and numbered lists, bold, italic, tables and inline code. No HTML, no images, no code fence around the answer, and no text before or after the summary.',
     'Write only what the transcript supports. When it says nothing for a section, say so briefly in that section instead of inventing content. Name people only as the transcript names them.',
   ]
@@ -134,7 +145,7 @@ export function buildSummaryRequest(segments, { template, length = 'standard', l
         ],
       },
     ],
-    generationConfig: { temperature: 0.2, maxOutputTokens: 8192 },
+    generationConfig: { temperature: 0.2, maxOutputTokens: template?.maxOutputTokens ?? MAX_OUTPUT_TOKENS },
   };
   return { body, truncated };
 }

@@ -2,8 +2,16 @@
 // which sections to write and what goes in each. Built-in presets are fixed (their names and
 // descriptions are message keys, their prompts are English instructions like the translation
 // prompt); custom ones are the user's, validated here whenever they are saved, loaded or imported.
+// A preset may also carry `lengths` (what each length asks for, in place of the summarizer's
+// LENGTH_RULES) and `maxOutputTokens`, for a kind of summary much longer than a meeting's; custom
+// templates never do, since only the four fields above are kept.
 // DOM-free: the app keeps the custom templates in localStorage. Template text is data: it is only
 // ever shown as text and sent to the model inside the summary request's format section.
+//
+// The lecture preset is adapted in part from the summarize_lecture and extract_wisdom patterns of
+// Fabric (https://github.com/danielmiessler/Fabric, MIT; notice in THIRD-PARTY-NOTICES.md): topics
+// as headings with the speaker's own explanation of each term, start times in an outline, exact
+// quotes and figures, the sources mentioned, and the takeaways.
 import { MessageError } from '../ui/message-error.js';
 
 export const LIMITS = { name: 80, description: 200, prompt: 8000 };
@@ -13,12 +21,13 @@ export const FILE_FORMAT = 'twinscript-summary-templates';
 export const LENGTHS = ['short', 'standard', 'detailed'];
 export const DEFAULT_TEMPLATE = 'preset:quick';
 
-const preset = (key, prompt) => ({
+const preset = (key, prompt, more = {}) => ({
   id: `preset:${key}`,
   preset: true,
   nameKey: `template.${key}.name`,
   descriptionKey: `template.${key}.description`,
   prompt,
+  ...more,
 });
 
 export const PRESETS = [
@@ -127,6 +136,34 @@ What was finished since the last stand-up.
 What people are working on now.
 ## Blockers
 What is stopping someone, and who can help if that was mentioned. Write "None" when nobody reported a blocker.`,
+  ),
+  preset(
+    'lecture',
+    `This is a recorded talk: a seminar, a lecture or a presentation. Write detailed notes that are faithful to it, not a short summary: a reader who missed the talk should learn from them what was said, in the order it was said.
+The notes have up to seven sections, each under a level-two heading (##). The headings are not given to you: write each heading yourself, in the language of the notes, as a short name for what the section holds. No heading, topic name or label may be in another language than the notes.
+Section 1, an overview: a few lines on who spoke and about what. Give names, roles and the title of the talk only as the transcript states them; never guess one that is not in it.
+Section 2, a table of contents: the topics in the order the talk covered them, one bullet per topic: the time of the transcript line where the topic starts, written as plain text without brackets (for example 00:12:34), then a short name for the topic. Go through the talk from its first line to its last and start a new topic wherever the subject changes. Judge by the times: a topic seldom runs longer than about five minutes, so a thirty-minute talk has six topics or more, and the last topic starts near the end of the talk, not in its middle. Use only times that start a transcript line, in increasing order.
+Section 3, the notes by topic: one level-three heading (###) per topic of the table of contents, with the same time and name, in the same order. Under each, short bullets, not paragraphs, grouped under bold labels (written in the language of the notes) for: the points made; the reasons given for them; figures, dates and examples, exactly as they were said; terms the speaker introduced, each with the speaker's own explanation; and quotes worth keeping word for word, in quotation marks. Leave a group out when the topic has nothing for it. A bullet may have sub-bullets one level deep. Follow the speech and keep its details: one bullet for each thing said, not one line for a whole topic, and no facts, definitions or opinions that are not in the transcript.
+Section 4, what was shown: demos, slides, figures and other material shown during the talk, as far as the speech describes them.
+Section 5, questions and answers: each question from the audience and the answer given, in order.
+Section 6, takeaways: bullets with what a listener can use: the advice, recommendations and conclusions the speaker gave.
+Section 7, names mentioned: bullets with the products, tools, people, organizations, books and other sources mentioned, each with a few words on what was said about it.
+There are no sections other than these seven: add none of your own, whatever the subject of the talk. Write a section only when the transcript has material for it; when it has none (no questions from the audience, nothing shown), leave the section out, rather than filling it or saying that it is empty.`,
+    {
+      // Notes on a talk are measured against the talk, not in words, so that the lengths mean the
+      // same in every output language; the topics stay as fine at every length.
+      lengths: {
+        short:
+          'Length: short. Keep about a tenth of what was said: the whole outline, and under each topic only its main points and its most important figure or example, in two to four bullets.',
+        standard:
+          'Length: standard. Keep about a quarter of what was said: under each topic its points, reasons, figures and examples, in about five to ten bullets; leave out repetition, asides and lesser examples.',
+        detailed:
+          'Length: detailed. Keep about half of what was said: under each topic every point, reason, figure, example, term and quote, in as many bullets as that takes; leave out only repetition, fillers and asides. Give the last topics the same care as the first.',
+      },
+      // Room for half of the longest transcript sent (MAX_TRANSCRIPT_CHARS in summarizer.js) and the
+      // model's thinking; under the 65,536 output tokens of gemini-3.5-flash-lite.
+      maxOutputTokens: 32_768,
+    },
   ),
 ];
 

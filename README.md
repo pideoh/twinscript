@@ -169,8 +169,10 @@ played from your computer: nothing is sent anywhere.
 ### Summaries
 
 The Summary tab, next to the Transcript tab, summarizes a finished session with a template: quick summary, executive
-summary, meeting minutes, action items, customer meeting, sales call (BANT), 1:1, stand-up, or your own. You choose
-the length and the language it is written in. Here it shows a quick summary:
+summary, meeting minutes, action items, customer meeting, sales call (BANT), 1:1, stand-up, seminar / lecture notes, or
+your own. You choose the length and the language it is written in. Seminar / lecture notes are for a recorded talk:
+rather than a short summary, they give the outline with times and, topic by topic, the claims, reasons, figures,
+examples and terms as the speaker gave them. Here it shows a quick summary:
 
 ![The Summary tab with a quick summary of a meeting: overview, key points, decisions and action items](docs/summary.png)
 
@@ -423,4 +425,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECUR
 
 [MIT](LICENSE)
 
-The UI uses design tokens from Primer Primitives and icons from Octicons (both MIT, © GitHub Inc.); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+The UI uses design tokens from Primer Primitives and icons from Octicons (both MIT, © GitHub Inc.), and the seminar / lecture notes summary template is adapted in part from patterns of [Fabric](https://github.com/danielmiessler/Fabric) (MIT); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
