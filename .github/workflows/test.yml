@@ -99,23 +99,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Electron's binary is fetched by the test script (install-electron) into Electron's cache
-      # (electron_config_cache), which is kept between runs per version and runner, then unpacked.
-      # On a miss it is fetched as before.
-      - name: Read Electron's version
-        id: electron
-        shell: bash
-        run: echo "version=$(node -p "require('electron/package.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/electron-cache
-          key: electron-${{ steps.electron.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
       # Each job runs a quarter of the test files (Node's --test-shard). It is given through
       # NODE_OPTIONS because Node reads it only before the file pattern, which the npm script ends with.
       - run: npm run test:e2e:desktop
         env:
           NODE_OPTIONS: --test-shard=${{ matrix.shard }}/4
-          electron_config_cache: ${{ runner.temp }}/electron-cache
 
   # The one check of this workflow a merge requires: it passes when every other job passed or was
   # skipped (a docs-only change), and fails when one failed or was cancelled. A job skipped as a

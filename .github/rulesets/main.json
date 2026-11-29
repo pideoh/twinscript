@@ -33,43 +33,13 @@
         "strict_required_status_checks_policy": false,
         "required_status_checks": [
           {
-            "context": "test"
-          },
-          {
-            "context": "unit-other-os (macos-latest)"
-          },
-          {
-            "context": "unit-other-os (windows-latest)"
+            "context": "ci"
           },
           {
             "context": "analyze"
           },
           {
             "context": "CodeQL"
-          },
-          {
-            "context": "e2e-desktop (macos-latest, 1)"
-          },
-          {
-            "context": "e2e-desktop (macos-latest, 2)"
-          },
-          {
-            "context": "e2e-desktop (macos-latest, 3)"
-          },
-          {
-            "context": "e2e-desktop (macos-latest, 4)"
-          },
-          {
-            "context": "e2e-desktop (windows-latest, 1)"
-          },
-          {
-            "context": "e2e-desktop (windows-latest, 2)"
-          },
-          {
-            "context": "e2e-desktop (windows-latest, 3)"
-          },
-          {
-            "context": "e2e-desktop (windows-latest, 4)"
           }
         ]
       }
