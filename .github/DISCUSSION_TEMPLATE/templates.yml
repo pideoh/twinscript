@@ -1,0 +1,52 @@
+# The form for a discussion in the category "Templates" (the file is named after the category's slug).
+# A place to share summary templates made in Twinscript's template editor.
+title: "Template: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share a summary template you made in Twinscript, so that others can use it or improve it.
+        日本語でも英語でもかまいません。
+
+        Do not paste anything from a real meeting: no transcript lines, names or summaries of what people said. Describe the kind of meeting instead.
+  - type: input
+    id: name
+    attributes:
+      label: Name of the template
+      placeholder: Seminar notes by topic
+    validations:
+      required: true
+  - type: textarea
+    id: purpose
+    attributes:
+      label: What it is for
+      description: The kind of meeting or recording, and what the summary should give the reader.
+    validations:
+      required: true
+  - type: textarea
+    id: template
+    attributes:
+      label: The template
+      description: The text of the template as it is in the template editor.
+      render: markdown
+    validations:
+      required: true
+  - type: input
+    id: settings
+    attributes:
+      label: Length and language you use it with
+      placeholder: Detailed, Japanese
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: What works well, what does not, and what you would change.
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Sharing
+      options:
+        - label: I wrote this template, or I name its source and its licence above, and I am fine with others using and changing it under the MIT licence of this repository.
+          required: true
+        - label: It contains nothing from a real meeting.
+          required: true
