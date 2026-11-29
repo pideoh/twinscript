@@ -23,7 +23,7 @@ browser, which is used for development and the browser tests. Usage and pricing 
 | `src/ui/` | Parts of the screen, i18n and message catalogs (`locales/`), icons, languages offered |
 | `src/debug/` | Recognizer trace, debug tools, the engines of the `?mock=1` demo |
 | `app/` | The desktop app (Electron): main process, preload bridge, and the rules that need no Electron (`policy`, `secrets`, `shortcuts`, `updates`) |
-| `scripts/` | Tools: commit check, price update, metrics, macOS signing, what the browser tests cover (`e2e-coverage.mjs`), `tuning/` (replay and latency) |
+| `scripts/` | Tools: commit check, price update, metrics, macOS signing, what the browser tests cover (`e2e-coverage.mjs`), which changes run the app's tests in CI (`ci-changes.js`), `tuning/` (replay and latency) |
 | `test/` | `unit/{src,app,scripts,rules}/`, `e2e/`, `desktop/`; see `test/README.md` |
 | `docs/` | Principles, tuning, API key guide, signing policy, the README's pictures |
 | `.github/workflows/` | Tests, release (release-please), preview build, price check, metrics, signing check |

@@ -6,7 +6,28 @@ on:
 permissions:
   contents: read
 jobs:
+  # Whether the change can affect the app or its checks (scripts/ci-changes.js says which files are
+  # docs only). When it cannot, the browser tests, the unit tests on other systems and the desktop
+  # tests are skipped; the commit check, lint and the unit tests on Linux always run.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.changes.outputs.app }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the diff is taken from where the change left its base
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - id: changes
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/ci-changes.js --base "$BASE" --head "$HEAD"
+
   test:
+    needs: changes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -34,13 +55,17 @@ jobs:
       # single file at a time on a two-core runner; the tests mostly wait, so four at once is fine.
       # Chrome's coverage of each page is written to dist/e2e-coverage (see scripts/e2e-coverage.mjs).
       - run: node --test --test-concurrency=4 "test/e2e/*.e2e.js"
+        if: needs.changes.outputs.app == 'true'
         env:
           E2E_COVERAGE: dist/e2e-coverage
       # Which lines of src/ the browser tests ran, in the log.
       - run: node scripts/e2e-coverage.mjs dist/e2e-coverage
+        if: needs.changes.outputs.app == 'true'
 
   # The unit tests cover path handling and process rules for the desktop app, which differ by OS.
   unit-other-os:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -58,11 +83,13 @@ jobs:
   # permission: the microphone is Chromium's fake device, PC audio is a stand-in in the page, and the
   # API key store is kept in memory instead of the keychain (test/e2e/helpers/desktop.js).
   e2e-desktop:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -72,8 +99,22 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Each job runs a third of the test files (Node's --test-shard). It is given through
+      # Each job runs a quarter of the test files (Node's --test-shard). It is given through
       # NODE_OPTIONS because Node reads it only before the file pattern, which the npm script ends with.
       - run: npm run test:e2e:desktop
         env:
-          NODE_OPTIONS: --test-shard=${{ matrix.shard }}/3
+          NODE_OPTIONS: --test-shard=${{ matrix.shard }}/4
+
+  # The one check of this workflow a merge requires: it passes when every other job passed or was
+  # skipped (a docs-only change), and fails when one failed or was cancelled. A job skipped as a
+  # whole never shows its matrix names, so those cannot be required themselves.
+  ci:
+    needs: [changes, test, unit-other-os, e2e-desktop]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
