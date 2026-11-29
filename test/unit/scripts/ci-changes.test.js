@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { changedFiles, classify, isDocs } from '../../../scripts/ci-changes.js';
 
-test('Markdown anywhere, the docs, the website, the license and the forms are docs', () => {
+test('Markdown anywhere, the docs, the websites, the license, the forms and the other workflows are docs', () => {
   for (const path of [
     'README.md',
     'README.ja.md',
@@ -12,6 +12,16 @@ test('Markdown anywhere, the docs, the website, the license and the forms are do
     'docs/images/demo.gif',
     'site/index.html',
     'site/styles.css',
+    'website/index.md',
+    'website/build.mjs',
+    '.github/workflows/metrics.yml',
+    '.github/workflows/release.yml',
+    '.github/workflows/preview-build.yml',
+    '.github/workflows/pricing-check.yml',
+    '.github/workflows/sign-check.yml',
+    '.github/workflows/codeql.yml',
+    '.github/workflows/pages.yml',
+    '.github/dependabot.yml',
     'LICENSE',
     '.github/ISSUE_TEMPLATE/bug_report.yml',
     '.github/DISCUSSION_TEMPLATE/ideas.yml',
@@ -36,8 +46,9 @@ test('the app, its tests, scripts, workflows and packaging are not docs', () => 
     'test/fixtures/clip.wav',
     '.github/workflows/test.yml',
     '.github/rulesets/main.json',
-    '.github/dependabot.yml',
+    '.github/rulesets/tags.json',
     '.github/CODEOWNERS',
+    '.github/actions/setup/action.yml',
     'THIRD-PARTY-NOTICES',
     'LICENSE.txt',
     'docs.js',
@@ -51,6 +62,8 @@ test('a change runs the app tests unless every file it touches is docs', () => {
   assert.equal(classify(['README.md', 'docs/tuning.md', '.github/ISSUE_TEMPLATE/bug_report.yml']).app, false);
   assert.equal(classify(['README.md', 'src/app.js']).app, true);
   assert.equal(classify(['.github/workflows/test.yml']).app, true);
+  assert.equal(classify(['.github/workflows/metrics.yml', 'CONTRIBUTING.md']).app, false);
+  assert.equal(classify(['.github/workflows/metrics.yml', 'scripts/record-metrics.mjs']).app, true);
 });
 
 test('when the changed files are unknown or none, the app tests run', () => {

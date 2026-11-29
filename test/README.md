@@ -30,8 +30,8 @@ is not possible or the test failed (the comment at the top of `desktop.js` lists
 windows, so it needs a display; CI runs it on macOS and Windows (`e2e-desktop`, four jobs per system, each
 with a quarter of the files through Node's `--test-shard`, given in `NODE_OPTIONS`:
 `NODE_OPTIONS=--test-shard=1/4 npm run test:e2e:desktop` runs the first quarter locally). CI skips it, the
-browser tests in Chrome and the unit tests on macOS and Windows when a change touches only docs
-(`scripts/ci-changes.js` lists them); the unit tests on Linux always run. The differences are
+browser tests in Chrome and the unit tests on macOS and Windows when a change touches only docs, the websites or
+workflows other than the test workflow (`scripts/ci-changes.js` lists them); the unit tests on Linux always run. The differences are
 kept in the helpers, so a test reads the same for both:
 
 - `download(page, action)` (`e2e/helpers/download.js`) instead of waiting for Playwright's download
