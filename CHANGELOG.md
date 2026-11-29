@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.21.0](https://github.com/pideoh/twinscript/compare/v0.20.0...v0.21.0) (2026-11-29)
+
+
+### Features
+
+* play back a session's recording, following the transcript ([#212](https://github.com/pideoh/twinscript/issues/212)) ([356a2ff](https://github.com/pideoh/twinscript/commit/356a2ff82a4b9904ea807b0a5cbddbf0e59695d3))
+* summarize a seminar or lecture as detailed notes by topic ([#227](https://github.com/pideoh/twinscript/issues/227)) ([94f13de](https://github.com/pideoh/twinscript/commit/94f13de50be3e3e2e9721be071edc5f3441661f5))
+
+
+### Bug Fixes
+
+* send shorter parts of a recording after an answer comes back short ([#222](https://github.com/pideoh/twinscript/issues/222)) ([4844841](https://github.com/pideoh/twinscript/commit/4844841613bede8d27a321cad471ba374f3185a6))
+
 ## [0.20.0](https://github.com/pideoh/twinscript/compare/v0.19.0...v0.20.0) (2026-11-29)
 
 
