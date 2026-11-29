@@ -4,11 +4,22 @@
 // (test/e2e/helpers/audio-reader.js) with afconvert: speech.m4a and speech.mp4 (`-f m4af` / `-f mp4f
 // -d aac -b 64000`, 44.1 kHz stereo, 1.5 s), speech.aac (`-f adts -d aac -b 64000`), speech.flac
 // (`-f flac -d flac`, 22.05 kHz mono). WAV, a silent MP3, Ogg/Opus and WebM/Opus are made by the test.
-// Vorbis is decoded whole on purpose and has no encoder here, so it is not covered.
+// Vorbis is decoded whole on purpose and has no encoder here, so it is not covered. A WebM/Opus file
+// whose timestamps jump forward is made by the test too, by writing Mediabunny's packets again with
+// later timestamps (withGap).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareDecodes, fixture, madeInPage, setup, silentMp3, speechWav } from './helpers.js';
+import {
+  compareDecodes,
+  decodeAcrossGap,
+  fixture,
+  madeInPage,
+  setup,
+  silentMp3,
+  speechWav,
+  withGap,
+} from './helpers.js';
 
 const { openApp } = setup();
 
@@ -59,6 +70,20 @@ test('every format the import takes reads in pieces into the same audio as a who
   assert.ok(made['recorder.webm'], 'MediaRecorder writes WebM/Opus');
   for (const [name, bytes] of Object.entries(made)) assertSame(name, await compareDecodes(page, bytes));
   assert.deepEqual(errors, [], 'the library needs nothing the content security policy blocks');
+  await close();
+});
+
+test('a recording whose timestamps jump forward keeps its length, with silence in the gap and the sound after it at its time', async () => {
+  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
+  const gap = 0.4;
+  const made = await withGap(page, speechWav(), { at: 0.6, gap });
+  const r = await decodeAcrossGap(page, made.bytes, { at: made.moved - gap, gap });
+  const said = `${JSON.stringify(r)}; the container says ${made.seconds} s`;
+  assert.ok(Math.abs(r.length - made.seconds * 16000) <= 16, `as long as the container: ${said}`);
+  assert.ok(Math.abs(r.length - r.wholeLength - gap * 16000) <= 16, `the whole decode drops the gap: ${said}`);
+  assert.equal(r.gapPeak, 0, `the gap is silent: ${said}`);
+  assert.ok(r.snrBeforeDb >= 35 && r.snrAfterDb >= 35, `the sound sits where its timestamps say: ${said}`);
+  assert.deepEqual(errors, []);
   await close();
 });
 

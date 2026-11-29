@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LIBRARY, probeAudio, readAudio } from '../../../../src/session/audio-reader.js';
+import {
+  findGaps,
+  GAP_SECONDS,
+  LIBRARY,
+  opusSeconds,
+  probeAudio,
+  readAudio,
+} from '../../../../src/session/audio-reader.js';
 
 // A stand-in for Mediabunny: an input whose audio track yields `pieces` (each { rate, channels:
 // [Float32Array], timestamp }) in order, and that remembers what was opened, closed and disposed.
-function fakeLibrary({ pieces = [], codec = 'aac', decodable = true, track = true, seconds = 1 } = {}) {
+// packets: the container's [{ timestamp, duration }]; without it the stand-in cannot list packets.
+function fakeLibrary({ pieces = [], packets = null, codec = 'aac', decodable = true, track = true, seconds = 1 } = {}) {
   const seen = { formats: null, closed: 0, disposed: 0, yielded: 0, source: null };
   const FORMATS = ['MP4', 'QTFF', 'MATROSKA', 'WEBM', 'WAVE', 'OGG', 'FLAC', 'MP3', 'ADTS', 'HLS', 'MPEG_TS'];
   const lib = Object.fromEntries(FORMATS.map((f) => [f, { name: f }]));
@@ -51,6 +59,13 @@ function fakeLibrary({ pieces = [], codec = 'aac', decodable = true, track = tru
       }
     }
   };
+  if (packets)
+    lib.EncodedPacketSink = class {
+      async *packets(_start, _end, options) {
+        seen.metadataOnly = options?.metadataOnly;
+        yield* packets;
+      }
+    };
   return { seen, load: async () => lib };
 }
 
@@ -164,4 +179,108 @@ test('cancelling stops between pieces and releases the piece in hand', async () 
   assert.equal(seen.yielded, 1);
   assert.equal(seen.closed, 1);
   assert.equal(seen.disposed, 1);
+});
+
+// findGaps' answer rounded to microseconds, so that sums of seconds compare exactly.
+const gapsOf = (packets) =>
+  findGaps(packets).map(({ at, silence }) => ({
+    at: Math.round(at * 1e6) / 1e6,
+    silence: Math.round(silence * 1e6) / 1e6,
+  }));
+const run = (timestamps, duration = 0.25) => timestamps.map((timestamp) => ({ timestamp, duration }));
+
+test('packets back to back need no silence', () => {
+  assert.deepEqual(gapsOf(run([0, 0.25, 0.5, 0.75])), []);
+});
+
+test('a forward jump in the timestamps is a gap of that length, where the audio before it ends', () => {
+  assert.deepEqual(gapsOf(run([0, 0.25, 1, 1.25])), [{ at: 0.5, silence: 0.5 }]);
+});
+
+test('several gaps are each filled, counted on the audio decoded back to back', () => {
+  assert.deepEqual(gapsOf(run([0, 1, 1.25, 2])), [
+    { at: 0.25, silence: 0.75 },
+    { at: 0.75, silence: 0.5 },
+  ]);
+});
+
+test(`timestamps off by up to ${GAP_SECONDS * 1000} ms are rounding, and jitter does not add up`, () => {
+  assert.deepEqual(gapsOf(run([0, 0.021, 0.04, 0.059, 0.081], 0.02)), []);
+  // Each packet 4 ms late: the first is within the tolerance, the second is 8 ms past the audio.
+  assert.deepEqual(gapsOf(run([0, 0.024, 0.048], 0.02)), [{ at: 0.04, silence: 0.008 }]);
+});
+
+test('a packet that starts before the end of the one before it keeps its audio, and later gaps are measured from it', () => {
+  assert.deepEqual(gapsOf(run([0, 0.2, 0.5])), []);
+  assert.deepEqual(gapsOf(run([0, 0.2, 1])), [{ at: 0.5, silence: 0.5 }]);
+});
+
+test('nothing goes before the first packet, whether it starts after 0 or before it (priming)', () => {
+  assert.deepEqual(gapsOf(run([0.5, 0.75])), []);
+  assert.deepEqual(gapsOf(run([-0.007, 0.013, 0.033], 0.02)), []);
+});
+
+test('a packet whose length is not known leaves the audio back to back, with no gap guessed', () => {
+  // As the library reports MediaRecorder's WebM in another codec: 0 for the last packet of a cluster.
+  assert.deepEqual(gapsOf([...run([0, 0.06], 0.06), { timestamp: 0.12, duration: 0 }, ...run([0.9], 0.06)]), []);
+});
+
+test('an Opus packet’s length is read from its TOC byte', () => {
+  assert.equal(opusSeconds(new Uint8Array([(31 << 3) | 0])), 0.02, 'one 20 ms CELT frame');
+  assert.equal(opusSeconds(new Uint8Array([(3 << 3) | 0])), 0.06, 'one 60 ms SILK frame');
+  assert.equal(opusSeconds(new Uint8Array([(13 << 3) | 1])), 0.04, 'two 20 ms hybrid frames');
+  assert.equal(opusSeconds(new Uint8Array([(31 << 3) | 3, 0x80 | 3])), 0.06, 'code 3: three frames');
+  assert.equal(opusSeconds(new Uint8Array([(16 << 3) | 2])), 0.005, 'two 2.5 ms frames');
+  assert.equal(opusSeconds(new Uint8Array([(31 << 3) | 3])), null);
+  assert.equal(opusSeconds(new Uint8Array()), null);
+});
+
+test('an Opus recording is placed by the lengths its packets hold, not by the durations the library guesses', async () => {
+  const toc = new Uint8Array([(31 << 3) | 3, 3]); // three 20 ms frames: 60 ms
+  const pieces = [0, 0.06, 0.12].map((timestamp) => ({ rate: 16000, channels: [constant(960, 0.5)], timestamp }));
+  // The library's durations: the time to the next packet (the gap included), and 0 at the end.
+  const packets = [
+    { timestamp: 0, duration: 0.06, data: toc },
+    { timestamp: 0.06, duration: 0.44, data: toc },
+    { timestamp: 0.5, duration: 0, data: toc },
+  ];
+  const { seen, load } = fakeLibrary({ pieces, packets, codec: 'opus' });
+  const { samples } = await readAudio(blob, { load });
+  assert.equal(seen.metadataOnly, false, 'the packets are read with their data');
+  assert.equal(samples.length, 0.56 * 16000);
+});
+
+test('a gap in the container’s timestamps becomes silence though the decoder gives its pieces back to back', async () => {
+  const pieces = [
+    { rate: 16000, channels: [constant(1600, 0.5)], timestamp: 0 },
+    { rate: 16000, channels: [constant(1600, 0.5)], timestamp: 0.1 },
+    { rate: 16000, channels: [constant(1600, 0.25)], timestamp: 0.2 },
+  ];
+  const packets = run([0, 0.1, 0.45], 0.1);
+  const { seen, load } = fakeLibrary({ pieces, packets });
+  const { samples, durationMs } = await readAudio(blob, { load });
+  assert.equal(seen.metadataOnly, true, 'the packets are listed without their data');
+  assert.equal(samples.length, 3 * 1600 + 4000);
+  assert.equal(durationMs, 550, 'as long as the container says');
+  assert.equal(samples[3200 + 2000], 0, 'the gap is silent');
+  assert.equal(samples[7200 + 800], 8192, 'what follows the gap is at its timestamp');
+});
+
+test('a gap that a decoder keeps in its own timestamps is not counted twice', async () => {
+  const pieces = [0, 0.1, 0.45].map((timestamp) => ({ rate: 16000, channels: [constant(1600, 0.5)], timestamp }));
+  const { load } = fakeLibrary({ pieces, packets: run([0, 0.1, 0.45], 0.1) });
+  const { samples } = await readAudio(blob, { load });
+  assert.equal(samples.length, 3 * 1600 + 4000);
+});
+
+test('a decoded piece that spans a gap of the container is split there', async () => {
+  const pieces = [
+    { rate: 16000, channels: [new Float32Array(3200).fill(0.5, 0, 1600).fill(0.25, 1600)], timestamp: 0 },
+  ];
+  const { load } = fakeLibrary({ pieces, packets: run([0, 0.3], 0.1) });
+  const { samples } = await readAudio(blob, { load });
+  assert.equal(samples.length, 1600 + 3200 + 1600);
+  assert.equal(samples[800], 16384);
+  assert.equal(samples[1600 + 1600], 0);
+  assert.equal(samples[4800 + 800], 8192);
 });
