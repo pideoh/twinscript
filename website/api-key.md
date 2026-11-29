@@ -1,3 +1,8 @@
+---
+title: Get an API key
+description: Create a Gemini API key in Google AI Studio and enter it in Twinscript, step by step; free and paid keys; what to do when it does not work.
+---
+
 # Getting a Gemini API key
 
 Twinscript talks to Google's Gemini API with your own key. Getting one takes a few minutes and a Google account.
@@ -8,13 +13,13 @@ Twinscript talks to Google's Gemini API with your own key. Getting one takes a f
 4. In Twinscript, open the settings (gear button, top right), paste the key into "Gemini API key" and save.
 5. Choose the two languages and press "Start translating".
 
-The key is stored on your computer only, encrypted by the operating system. See [Privacy](../README.md#privacy).
+The key is stored on your computer only, encrypted by the operating system. See [Privacy](./privacy).
 
 ## Free or paid
 
 A new key works on the free tier, which has rate limits. On the free tier Google may use what you send to improve
 its products, so use a paid key for confidential meetings. To make a key paid, link its project to a Google Cloud
-billing account in AI Studio. Prices are in [Pricing](../README.md#pricing).
+billing account in AI Studio. Prices are in [Pricing](./pricing).
 
 ## If it does not work
 

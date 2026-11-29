@@ -5,3 +5,7 @@ CLAUDE.local.md
 *.trace.json
 twinscript-trace-*.json
 native/
+# The website (website/): its build output and cache, and the pictures copied in from docs/ and icons/ before each build
+website/.vitepress/dist/
+website/.vitepress/cache/
+website/public/

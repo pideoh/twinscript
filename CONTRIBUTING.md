@@ -51,9 +51,18 @@ other than `test.yml`, `dependabot.yml`, the issue and discussion forms and the 
 `changes` says so and the browser tests, `unit-other-os` and `e2e-desktop` are skipped; anything else runs them all
 (`scripts/ci-changes.js`).
 
-- Tests come with every behavior change, and docs with every change users can see (README in English and Japanese, `docs/`).
+- Tests come with every behavior change, and docs with every change users can see: the website's pages in
+  `website/` (English, and Japanese under `website/ja/`), and the README in both languages only where it sums up.
 - No new dependencies. The one runtime dependency, Mediabunny (exact version, imported only by
-  `src/session/audio-reader.js`), and the dev dependencies are listed in `package.json`.
+  `src/session/audio-reader.js`), and the dev dependencies are listed in `package.json`. The website has its own
+  `website/package.json` (VitePress only, exact version), not needed to develop, test or build the app.
+
+To see the website while editing it (at the address `dev` prints; `run build` builds it as the `docs` check does):
+
+```sh
+npm --prefix website ci
+npm --prefix website run dev
+```
 - The rest is in the conventions listed above: where code and tests go, user-visible text, visual design, the desktop app.
 
 ## Issues, discussions and decisions

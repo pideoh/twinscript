@@ -36,3 +36,19 @@ updates:
       # content security policy, and updates THIRD-PARTY-NOTICES.md.
       runtime:
         patterns: ["mediabunny"]
+
+  # The website (website/, built with VitePress): its own package.json and lock file, not part of the app.
+  # One grouped pull request, never merged automatically: the docs workflow builds the site on it, and a
+  # person looks at the built site before merging.
+  - package-ecosystem: npm
+    directory: /website
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    cooldown:
+      default-days: 7
+    groups:
+      website:
+        patterns: ["*"]
