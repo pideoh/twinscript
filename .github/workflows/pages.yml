@@ -1,0 +1,43 @@
+# Publishes the website (site/) on GitHub Pages. The pages are published as they are, with no
+# build step; the only thing added is the README's pictures: docs/*.png are copied into img/ of
+# the published folder, so that the site shows the same pictures as the README without keeping a
+# second copy in the repository. test/unit/rules/site.test.js checks that every picture the
+# pages reference is one of them.
+name: pages
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - docs/*.png
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write # to deploy to Pages
+  id-token: write # to verify that the deployment comes from this workflow
+# One deployment at a time; a run that is queued waits for the one in progress to finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v6
+      - name: Put the pages and the pictures together
+        run: |
+          mkdir -p _site/img
+          cp -R site/. _site/
+          cp docs/*.png _site/img/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5

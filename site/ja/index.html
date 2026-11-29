@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twinscript: 会議のリアルタイム文字起こしと双方向の翻訳</title>
+<meta name="description" content="会議をリアルタイムで文字起こしし、2つ（または3つ）の言語のあいだで翻訳する、macOS / Windows 用のデスクトップアプリです。サーバーはありません。アプリが Google の Gemini API と直接やりとりします。API キーはあなた自身のものです。">
+<link rel="alternate" hreflang="en" href="https://pideoh.github.io/twinscript/">
+<link rel="alternate" hreflang="ja" href="https://pideoh.github.io/twinscript/ja/">
+<link rel="stylesheet" href="../site.css">
+<script src="../theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./">Twinscript</a>
+    <a class="header-link" href="../" hreflang="en" lang="en">English</a>
+    <a class="header-link" href="https://github.com/pideoh/twinscript" title="GitHub の Twinscript"><span class="visually-hidden">GitHub の Twinscript</span><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg></a>
+    <button id="theme" class="icon-button" type="button" hidden data-to-dark="ダークテーマに切り替える" data-to-light="ライトテーマに切り替える" aria-label="ダークテーマに切り替える"><svg class="octicon icon-moon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z"/></svg><svg class="octicon icon-sun" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor" hidden><path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.06 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13Zm3.536-1.464a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Z"/></svg></button>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+
+<section id="top" class="hero" aria-labelledby="top-title">
+  <h1 id="top-title">Twinscript</h1>
+  <p class="lead">会議をリアルタイムで文字起こしし、2つ（または3つ）の言語のあいだで翻訳する、macOS / Windows 用のデスクトップアプリです。</p>
+  <p class="lead">サーバーはありません。アプリが Google の Gemini API と直接やりとりします。API キーはあなた自身のものです。</p>
+  <div class="actions">
+    <a class="button button-primary" href="https://github.com/pideoh/twinscript/releases/latest"><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z"/><path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"/></svg>ダウンロード</a>
+    <a class="button" href="https://github.com/pideoh/twinscript/blob/main/docs/api-key.ja.md"><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M10.5 0a5.499 5.499 0 1 1-1.288 10.848l-.932.932a.749.749 0 0 1-.53.22H7v.75a.749.749 0 0 1-.22.53l-.5.5a.749.749 0 0 1-.53.22H5v.75a.749.749 0 0 1-.22.53l-.5.5a.749.749 0 0 1-.53.22h-2A1.75 1.75 0 0 1 0 14.25v-2c0-.199.079-.389.22-.53l4.932-4.932A5.5 5.5 0 0 1 10.5 0Zm-4 5.5c-.001.431.069.86.205 1.269a.75.75 0 0 1-.181.768L1.5 12.56v1.69c0 .138.112.25.25.25h1.69l.06-.06v-1.19a.75.75 0 0 1 .75-.75h1.19l.06-.06v-1.19a.75.75 0 0 1 .75-.75h1.19l1.023-1.025a.75.75 0 0 1 .768-.18A4 4 0 1 0 6.5 5.5ZM11 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>API キーを取得</a>
+    <a class="button" href="https://github.com/pideoh/twinscript"><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg>GitHub で見る</a>
+  </div>
+  <img class="shot" src="../img/demo.png" width="1100" height="660" alt="日本語と英語の会議が、話すそばから文字になり、訳が並んでいく様子。止めたあと、「要約」タブに会議の要約が書かれ、「質問」タブで会議についての質問に答えが返る">
+</section>
+
+<section id="highlights" aria-labelledby="highlights-title">
+  <h2 id="highlights-title">ひとことで</h2>
+  <ul class="cards">
+    <li class="card">
+      <h3>通訳者のやり方で訳す</h3>
+      <p>選んだどの言語で話しても構いません。切り替えは不要です。一度出した訳は書き換えず、続きを足していきます。</p>
+    </li>
+    <li class="card">
+      <h3>サーバーなし</h3>
+      <p>API キーはあなた自身のもので、PC に暗号化して保存します。セッション、録音、設定は PC の中だけに保存します。</p>
+    </li>
+    <li class="card">
+      <h3>どのアプリの上にも字幕</h3>
+      <p>スライドや会議アプリの上（全画面表示を含む）に出し続けられる字幕ウィンドウがあります。</p>
+    </li>
+    <li class="card">
+      <h3>会議のあとで</h3>
+      <p>要約、会議についての質問への回答、話者の識別、録音の再生。</p>
+    </li>
+  </ul>
+</section>
+
+<section id="fit" aria-labelledby="fit-title">
+  <h2 id="fit-title">どんなアプリか</h2>
+  <ul class="cards">
+    <li class="card">
+      <h3>向いている使い方</h3>
+      <ul>
+        <li>2つ（または3つ）の言語で話す会議。どの言語が話されているかを自動で判定して書き起こし、その横に訳文を表示します。</li>
+        <li>その場で行う会議はマイクで、オンライン会議の相手の声（Zoom / Teams / Meet）は PC で鳴っている音で文字起こしします。</li>
+      </ul>
+    </li>
+    <li class="card">
+      <h3>必要なもの</h3>
+      <ul>
+        <li>Apple シリコンか Intel の Mac、または Intel / AMD / Arm の Windows。macOS で PC音声を使うには macOS 14.2 以降が必要です。</li>
+        <li>Google AI Studio で発行した Gemini の API キー。</li>
+        <li>有料枠では文字起こしが1時間で約 $0.54 です。無料枠もあります。</li>
+      </ul>
+    </li>
+    <li class="card card-not">
+      <h3>制限</h3>
+      <ul>
+        <li>話者の識別、文字起こしの作り直し、質問は、セッションのあとにだけ使えます。聞き取り中にはできません。</li>
+        <li>回答は文字起こしをもとにするため、聞き間違えた内容は聞き間違えたまま答えます。大事なところは、示された行を確認してください。</li>
+        <li>アプリは Apple の公証を受けておらず、Windows の発行元証明書での署名もしていないため、初回に OS の警告が出ます。</li>
+        <li>Gemini の無料枠では、送信した内容が Google の製品改善に使われます。社外秘の会議では有料のキーを使ってください。</li>
+        <li>更新するには、新しい zip をダウンロードしてアプリを置き換えてください。</li>
+        <li>他の人を録音・文字起こしするには、相手の同意が必要な場合があります。</li>
+      </ul>
+    </li>
+  </ul>
+  <p class="more"><a href="https://github.com/pideoh/twinscript/blob/main/README.ja.md#制限">README の制限をすべて見る</a></p>
+</section>
+
+<section id="paths" aria-labelledby="paths-title">
+  <h2 id="paths-title">次に読むもの</h2>
+  <ul class="cards cards-paths">
+    <li class="card path">
+      <h3><a href="https://github.com/pideoh/twinscript/blob/main/README.ja.md#インストール">インストールする</a></h3>
+      <p>どの zip をダウンロードするか、macOS と Windows で初めて開くときの手順。</p>
+    </li>
+    <li class="card path">
+      <h3><a href="https://github.com/pideoh/twinscript/blob/main/docs/api-key.ja.md">API キーを取得する</a></h3>
+      <p>Google AI Studio で Gemini の API キーを発行する手順。</p>
+    </li>
+    <li class="card path">
+      <h3><a href="https://github.com/pideoh/twinscript/blob/main/README.ja.md#会議のあとで">会議のあとでできることを見る</a></h3>
+      <p>録音の再生、要約、質問、話者の識別、文字起こしの作り直し、音声ファイルの読み込み。</p>
+    </li>
+    <li class="card path">
+      <h3><a href="https://github.com/pideoh/twinscript/blob/main/README.ja.md#訳し方同時通訳にならった設計">訳し方を読む</a></h3>
+      <p>同時通訳者にならった4つのやり方と、その測り方。</p>
+    </li>
+    <li class="card path">
+      <h3><a href="https://github.com/pideoh/twinscript/blob/main/README.ja.md#開発">ソースからビルドする</a></h3>
+      <p>デスクトップアプリの起動、zip のビルド、テストの実行。</p>
+    </li>
+  </ul>
+</section>
+
+<section id="features" aria-labelledby="features-title">
+  <h2 id="features-title">できること</h2>
+  <div class="feature-group">
+    <h3>会議中</h3>
+    <ul>
+      <li>双方向: 選んだどの言語で話しても構いません。切り替えは不要です。</li>
+      <li>マイク、PC で鳴っている音（Zoom / Teams / Meet の相手の声）、またはその両方を文字起こしします。</li>
+      <li>通訳者のやり方で訳します。一度出した訳は書き換えず、続きを足していきます。</li>
+      <li>スライドや会議アプリの上（全画面表示を含む）に出し続けられる字幕ウィンドウがあります。</li>
+      <li>確定した訳文を OS の音声で読み上げられます。</li>
+      <li>登録した社名や製品名を聞き取りやすくし、聞き間違いは「誤 =&gt; 正」のルールで直します。</li>
+    </ul>
+    <div class="figures">
+      <figure>
+        <img src="../img/three-languages.png" width="2200" height="1320" loading="lazy" alt="日本語・英語・中国語の会議。どの文の横にも、残りの2つの言語への訳が言語コード付きで1行ずつ並ぶ">
+        <figcaption>3つの言語の会議。どの文も残りの2つの言語に翻訳され、訳文は言語を示すタグを付けて1行ずつ並びます。</figcaption>
+      </figure>
+    </div>
+  </div>
+  <div class="feature-group">
+    <h3>会議のあと</h3>
+    <ul>
+      <li>セッションを音声と一緒に保存し、文字起こしをテキスト / Markdown / CSV / SRT に書き出せます。</li>
+      <li>セッションの録音を、話している行に印を付けながら再生します。行の時刻を押すと、そこから再生します。</li>
+      <li>テンプレートに沿って、選んだ長さと言語でセッションを要約します。</li>
+      <li>会議についての質問に、根拠にした文字起こしの行を示して答えます。</li>
+      <li>録音から話者を聞き分け、文字起こしの各行に誰が話したかを付けます。</li>
+      <li>録音から文字起こしを話者と翻訳つきで作り直せます。聞き取り時の文字起こしは残ります。</li>
+      <li>ほかで録音した音声ファイルから、話者と翻訳つきのセッションを作れます。</li>
+    </ul>
+    <div class="figures">
+      <figure>
+        <img src="../img/recorded-session.png" width="2200" height="1320" loading="lazy" alt="2人の会議を録音したセッション。左の一覧には以前のセッションが並び、各行には時刻、話者の名前、原文と訳文。ヘッダーには「話者」「話者を識別」「文字起こしを作り直す」「ダウンロード」、文字起こしの下には録音のプレーヤー">
+        <figcaption>録音のあるセッション。行には話者の名前が付き、「文字起こし」タブの下端には録音のプレーヤーがあります。</figcaption>
+      </figure>
+      <figure>
+        <img src="../img/summary.png" width="2200" height="1320" loading="lazy" alt="「要約」タブに表示された会議のクイック要約。概要、要点、決定事項、アクションアイテム">
+        <figcaption>「要約」タブのクイック要約。</figcaption>
+      </figure>
+      <figure>
+        <img src="../img/questions.png" width="2200" height="1320" loading="lazy" alt="「質問」タブ。会議についての2つの質問と、その回答。回答が根拠にした行の時刻がリンクになっている">
+        <figcaption>「質問」タブ。回答には根拠にした行の時刻が入り、その行へのリンクになります。</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="privacy" aria-labelledby="privacy-title">
+  <h2 id="privacy-title">仕組みと、送るもの</h2>
+  <p class="lead">Twinscript にサーバーはありません。音声と文字は、あなた自身の API キーを使って、PC から Google の Gemini API へ直接送られます。それ以外のデータはすべてお使いの PC のアプリ内に保存され、どこにも同期されません。</p>
+  <table class="table-sent">
+    <thead>
+      <tr><th scope="col">送るもの</th><th scope="col">送り先</th><th scope="col">いつ</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>取り込むよう選んだ音声と、認識した文字</td><td>Gemini API</td><td>聞き取り中（文字起こしと翻訳）</td></tr>
+      <tr><td>セッションの文字起こし（質問では、要約とそれまでの質問と回答も）</td><td>Gemini API</td><td>要約を作るとき、質問するとき</td></tr>
+      <tr><td>セッションの録音、または読み込んだ音声ファイル（解析のあとに削除）</td><td>Gemini API（Files API）</td><td>話者を識別するとき、文字起こしを作り直すとき、音声ファイルを読み込むとき</td></tr>
+      <tr><td>最新バージョンの番号の問い合わせ（あなたやセッションの情報は送りません）</td><td>GitHub</td><td>デスクトップアプリで、多くても 1 日に 1 回。「新しいバージョンを確認する」がオフなら送りません。設定で「今すぐ確認」を押したときにも送ります</td></tr>
+    </tbody>
+  </table>
+  <p>API キーは OS の機能で暗号化して PC 内に保存されます（macOS はキーチェーン、Windows は DPAPI）。</p>
+  <p class="more"><a href="https://github.com/pideoh/twinscript/blob/main/README.ja.md#プライバシー">README のプライバシー</a> · <a href="https://github.com/pideoh/twinscript/blob/main/README.ja.md#仕組み">使っているモデル</a></p>
+</section>
+
+<section id="pricing" aria-labelledby="pricing-title">
+  <h2 id="pricing-title">料金</h2>
+  <p class="lead">料金は使った分を Google に払います。文字起こしと翻訳のモデルは無料枠で動きます（レート制限があります）。有料枠（Google Cloud の課金に紐づけたキー）では送信内容は学習に使われません。</p>
+  <table class="table-prices">
+    <thead>
+      <tr><th scope="col">項目</th><th scope="col">有料枠の料金</th></tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">文字起こし</th><td>約 $0.009/分（1時間で約 $0.54）</td></tr>
+      <tr><th scope="row">翻訳</th><td>リクエストごとの少額のトークン料金</td></tr>
+      <tr><th scope="row">話者の識別</th><td>入力 100万トークンあたり $2.00（音声1分あたり約 $0.003）、出力 100万トークンあたり $12.00</td></tr>
+      <tr><th scope="row">要約と質問</th><td>翻訳モデルのトークン料金</td></tr>
+    </tbody>
+  </table>
+  <p>金額は執筆時点のものです。最新の料金は Google の<a href="https://ai.google.dev/gemini-api/docs/pricing">料金表</a>を見てください。</p>
+  <p class="more"><a href="https://github.com/pideoh/twinscript/blob/main/README.ja.md#料金">README の料金をすべて見る</a></p>
+</section>
+
+<section id="get" class="cta" aria-labelledby="get-title">
+  <h2 id="get-title">Twinscript を使う</h2>
+  <p>お使いの PC に合った zip をダウンロードし、Gemini の API キーを発行して、設定で入力します。</p>
+  <div class="actions">
+    <a class="button button-primary" href="https://github.com/pideoh/twinscript/releases/latest"><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z"/><path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"/></svg>最新のリリースをダウンロード</a>
+    <a class="button" href="https://github.com/pideoh/twinscript"><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg>GitHub で見る</a>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/pideoh/twinscript">GitHub</a></li>
+      <li><a href="https://github.com/pideoh/twinscript/releases">Releases</a></li>
+      <li><a href="https://github.com/pideoh/twinscript/discussions">Discussions</a></li>
+      <li><a href="https://github.com/pideoh/twinscript/issues">Issues</a></li>
+      <li><a href="https://github.com/pideoh/twinscript/blob/main/LICENSE">MIT ライセンス</a></li>
+    </ul>
+    <p>アプリとこのサイトには Primer Primitives のデザイントークンと Octicons のアイコンを使っています（どちらも MIT、© GitHub Inc.）。詳しくは <a href="https://github.com/pideoh/twinscript/blob/main/THIRD-PARTY-NOTICES.md">THIRD-PARTY-NOTICES.md</a> を見てください。</p>
+  </div>
+</footer>
+</body>
+</html>

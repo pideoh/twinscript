@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twinscript: real-time transcription and two-way translation for meetings</title>
+<meta name="description" content="A desktop app for macOS and Windows that transcribes a meeting in real time and translates it between two languages, or three. No server: it talks to Google's Gemini API directly, with your own API key.">
+<link rel="alternate" hreflang="en" href="https://pideoh.github.io/twinscript/">
+<link rel="alternate" hreflang="ja" href="https://pideoh.github.io/twinscript/ja/">
+<link rel="stylesheet" href="site.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./">Twinscript</a>
+    <a class="header-link" href="ja/" hreflang="ja" lang="ja">日本語</a>
+    <a class="header-link" href="https://github.com/pideoh/twinscript" title="Twinscript on GitHub"><span class="visually-hidden">Twinscript on GitHub</span><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg></a>
+    <button id="theme" class="icon-button" type="button" hidden data-to-dark="Switch to the dark theme" data-to-light="Switch to the light theme" aria-label="Switch to the dark theme"><svg class="octicon icon-moon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z"/></svg><svg class="octicon icon-sun" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor" hidden><path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.06 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13Zm3.536-1.464a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Z"/></svg></button>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+
+<section id="top" class="hero" aria-labelledby="top-title">
+  <h1 id="top-title">Twinscript</h1>
+  <p class="lead">A desktop app for macOS and Windows that transcribes a meeting in real time and translates it between two languages, or three.</p>
+  <p class="lead">No server: the app talks to Google's Gemini API directly, with your own API key.</p>
+  <div class="actions">
+    <a class="button button-primary" href="https://github.com/pideoh/twinscript/releases/latest"><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z"/><path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"/></svg>Download</a>
+    <a class="button" href="https://github.com/pideoh/twinscript/blob/main/docs/api-key.md"><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M10.5 0a5.499 5.499 0 1 1-1.288 10.848l-.932.932a.749.749 0 0 1-.53.22H7v.75a.749.749 0 0 1-.22.53l-.5.5a.749.749 0 0 1-.53.22H5v.75a.749.749 0 0 1-.22.53l-.5.5a.749.749 0 0 1-.53.22h-2A1.75 1.75 0 0 1 0 14.25v-2c0-.199.079-.389.22-.53l4.932-4.932A5.5 5.5 0 0 1 10.5 0Zm-4 5.5c-.001.431.069.86.205 1.269a.75.75 0 0 1-.181.768L1.5 12.56v1.69c0 .138.112.25.25.25h1.69l.06-.06v-1.19a.75.75 0 0 1 .75-.75h1.19l.06-.06v-1.19a.75.75 0 0 1 .75-.75h1.19l1.023-1.025a.75.75 0 0 1 .768-.18A4 4 0 1 0 6.5 5.5ZM11 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>Get an API key</a>
+    <a class="button" href="https://github.com/pideoh/twinscript"><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg>View on GitHub</a>
+  </div>
+  <img class="shot" src="img/demo.png" width="1100" height="660" alt="A Japanese and English meeting turning into text as it is spoken, with the translation next to it; after it is stopped, a summary of the meeting is written on the Summary tab and a question about it is answered on the Questions tab">
+</section>
+
+<section id="highlights" aria-labelledby="highlights-title">
+  <h2 id="highlights-title">In short</h2>
+  <ul class="cards">
+    <li class="card">
+      <h3>Translates the way an interpreter does</h3>
+      <p>Speak in any of the selected languages, with no switching. What is shown is continued, not rewritten.</p>
+    </li>
+    <li class="card">
+      <h3>No server</h3>
+      <p>Your own API key, stored encrypted on your computer. Sessions, recordings and settings are stored on your computer only.</p>
+    </li>
+    <li class="card">
+      <h3>Captions over any app</h3>
+      <p>A caption window stays above slides and meeting apps, including full screen.</p>
+    </li>
+    <li class="card">
+      <h3>After the meeting</h3>
+      <p>Summaries, answers to questions about the meeting, speaker labels, and playback of the recording.</p>
+    </li>
+  </ul>
+</section>
+
+<section id="fit" aria-labelledby="fit-title">
+  <h2 id="fit-title">What it is and is not</h2>
+  <ul class="cards">
+    <li class="card">
+      <h3>It is for</h3>
+      <ul>
+        <li>Meetings in two languages, or three: Twinscript detects which one is being spoken, writes it down and shows the translation beside it.</li>
+        <li>A meeting in the room, with the microphone, or the other participants in Zoom, Teams or Meet, with the audio playing on the computer.</li>
+      </ul>
+    </li>
+    <li class="card">
+      <h3>You need</h3>
+      <ul>
+        <li>A Mac with Apple silicon or an Intel processor, or Windows on an Intel, AMD or Arm processor. On macOS, PC audio needs macOS 14.2 or later.</li>
+        <li>A Gemini API key, created in Google AI Studio.</li>
+        <li>On the paid tier, transcription is about $0.54 an hour; there is a free tier.</li>
+      </ul>
+    </li>
+    <li class="card card-not">
+      <h3>Limits</h3>
+      <ul>
+        <li>Speaker labels, rebuilding the transcript and questions work only after a session, not while listening.</li>
+        <li>Answers come from the transcript, so what was misheard is answered as heard; check a cited line when it matters.</li>
+        <li>The app is not notarized by Apple or signed with a Windows publisher certificate, so the system warns the first time.</li>
+        <li>On Gemini's free tier, what you send is used to improve Google's products. Use a paid key for confidential meetings.</li>
+        <li>To update, download the new zip and replace the app with it.</li>
+        <li>Recording or transcribing other people may require their consent.</li>
+      </ul>
+    </li>
+  </ul>
+  <p class="more"><a href="https://github.com/pideoh/twinscript#limitations">All limitations in the README</a></p>
+</section>
+
+<section id="paths" aria-labelledby="paths-title">
+  <h2 id="paths-title">Where to go next</h2>
+  <ul class="cards cards-paths">
+    <li class="card path">
+      <h3><a href="https://github.com/pideoh/twinscript#install">Install it</a></h3>
+      <p>Which zip to download, and how to open it the first time on macOS and Windows.</p>
+    </li>
+    <li class="card path">
+      <h3><a href="https://github.com/pideoh/twinscript/blob/main/docs/api-key.md">Get an API key</a></h3>
+      <p>Create a Gemini API key in Google AI Studio, step by step.</p>
+    </li>
+    <li class="card path">
+      <h3><a href="https://github.com/pideoh/twinscript#after-a-meeting">See what it does after a meeting</a></h3>
+      <p>Playback, summaries, questions, speaker labels, rebuilding a transcript, importing an audio file.</p>
+    </li>
+    <li class="card path">
+      <h3><a href="https://github.com/pideoh/twinscript#how-it-translates-modeled-on-simultaneous-interpreting">Read how it translates</a></h3>
+      <p>Four habits of a simultaneous interpreter, and how they were measured.</p>
+    </li>
+    <li class="card path">
+      <h3><a href="https://github.com/pideoh/twinscript#development">Build from source</a></h3>
+      <p>Run the desktop app, build the zips and run the tests.</p>
+    </li>
+  </ul>
+</section>
+
+<section id="features" aria-labelledby="features-title">
+  <h2 id="features-title">What it does</h2>
+  <div class="feature-group">
+    <h3>During a meeting</h3>
+    <ul>
+      <li>Two-way: speak in any of the selected languages, with no switching.</li>
+      <li>Hears the microphone, the audio playing on the computer (the other participants in Zoom, Teams, Meet), or both.</li>
+      <li>Translates the way an interpreter does: what is shown is continued, not rewritten.</li>
+      <li>Shows captions in a window that stays above slides and meeting apps, including full screen.</li>
+      <li>Reads finished translations aloud with your system's voices.</li>
+      <li>Recognizes the company and product names you register, and corrects mishearings with <code>wrong =&gt; right</code> rules.</li>
+    </ul>
+    <div class="figures">
+      <figure>
+        <img src="img/three-languages.png" width="2200" height="1320" loading="lazy" alt="A meeting in Japanese, English and Chinese: each sentence with its translations into the other two languages, each on a line led by its language code">
+        <figcaption>A meeting in three languages: every sentence is translated into the other two, each translation on its own line with a tag for its language.</figcaption>
+      </figure>
+    </div>
+  </div>
+  <div class="feature-group">
+    <h3>After a meeting</h3>
+    <ul>
+      <li>Keeps each session with its audio, and exports the transcript as text, Markdown, CSV or SRT.</li>
+      <li>Plays a session's recording, marking the line being spoken; pressing a line's time plays from there.</li>
+      <li>Summarizes a session with a template, at the length and in the language you choose.</li>
+      <li>Answers questions about the meeting, citing the lines of the transcript it relies on.</li>
+      <li>Tells the speakers apart from the recording and labels each line with who said it.</li>
+      <li>Makes the transcript again from the recording, with speakers and translations, keeping the one made while listening.</li>
+      <li>Makes a session from an audio file recorded elsewhere, with speakers and translations.</li>
+    </ul>
+    <div class="figures">
+      <figure>
+        <img src="img/recorded-session.png" width="2200" height="1320" loading="lazy" alt="A recorded session between two people: earlier sessions in the list on the left, each line with its time, its speaker's name, the text and its translation, in the header Speakers, Label speakers, Rebuild transcript and Download, and under the transcript the player of the recording">
+        <figcaption>A recorded session, with the speakers' names on its lines and the player of its recording at the bottom of the Transcript tab.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/summary.png" width="2200" height="1320" loading="lazy" alt="The Summary tab with a quick summary of a meeting: overview, key points, decisions and action items">
+        <figcaption>The Summary tab with a quick summary.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/questions.png" width="2200" height="1320" loading="lazy" alt="The Questions tab with two questions about a meeting, each answer citing the times of the lines it relies on as links">
+        <figcaption>The Questions tab: an answer gives the time of each line it relies on, as a link to that line.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="privacy" aria-labelledby="privacy-title">
+  <h2 id="privacy-title">How it works and what is sent</h2>
+  <p class="lead">Twinscript has no server. Audio and text go directly from your computer to Google's Gemini API with your own API key. Everything else is stored on your computer, inside the app, and is not synced anywhere.</p>
+  <table class="table-sent">
+    <thead>
+      <tr><th scope="col">What is sent</th><th scope="col">Where</th><th scope="col">When</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>The audio you chose to capture, and the recognized text</td><td>Gemini API</td><td>While listening, for transcription and translation</td></tr>
+      <tr><td>The session's transcript (for questions, also its summaries and the earlier questions and answers)</td><td>Gemini API</td><td>When you make a summary or ask a question</td></tr>
+      <tr><td>The session's recording, or an audio file you import, deleted after the analysis</td><td>Gemini API (Files API)</td><td>When you label speakers, rebuild the transcript or import an audio file</td></tr>
+      <tr><td>A request for the number of the latest version; nothing about you or your sessions</td><td>GitHub</td><td>Desktop app, at most once a day, unless "Check for new versions" is off; and when you press "Check now" in the settings</td></tr>
+    </tbody>
+  </table>
+  <p>The API key is stored on your computer, encrypted by the operating system (the Keychain on macOS, DPAPI on Windows).</p>
+  <p class="more"><a href="https://github.com/pideoh/twinscript#privacy">Privacy in the README</a> · <a href="https://github.com/pideoh/twinscript#how-it-works">The models it uses</a></p>
+</section>
+
+<section id="pricing" aria-labelledby="pricing-title">
+  <h2 id="pricing-title">What it costs</h2>
+  <p class="lead">You pay Google for what you use. The free tier runs the transcription and translation models, with rate limits. On the paid tier (a key linked to Google Cloud billing), what you send is not used for training.</p>
+  <table class="table-prices">
+    <thead>
+      <tr><th scope="col">What</th><th scope="col">Price on the paid tier</th></tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">Transcription</th><td>about $0.009 per minute (about $0.54 per hour)</td></tr>
+      <tr><th scope="row">Translation</th><td>a small token fee per request</td></tr>
+      <tr><th scope="row">Speaker labels</th><td>$2.00 per 1M input tokens (about $0.003 per minute of audio) and $12.00 per 1M output tokens</td></tr>
+      <tr><th scope="row">Summaries and questions</th><td>the translation model's token fee</td></tr>
+    </tbody>
+  </table>
+  <p>These are the prices at the time of writing; Google's <a href="https://ai.google.dev/gemini-api/docs/pricing">pricing page</a> has the current ones.</p>
+  <p class="more"><a href="https://github.com/pideoh/twinscript#pricing">All prices in the README</a></p>
+</section>
+
+<section id="get" class="cta" aria-labelledby="get-title">
+  <h2 id="get-title">Get Twinscript</h2>
+  <p>Download the zip for your computer, then create a Gemini API key and enter it in the settings.</p>
+  <div class="actions">
+    <a class="button button-primary" href="https://github.com/pideoh/twinscript/releases/latest"><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z"/><path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"/></svg>Download the latest release</a>
+    <a class="button" href="https://github.com/pideoh/twinscript"><svg class="octicon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg>View on GitHub</a>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/pideoh/twinscript">GitHub</a></li>
+      <li><a href="https://github.com/pideoh/twinscript/releases">Releases</a></li>
+      <li><a href="https://github.com/pideoh/twinscript/discussions">Discussions</a></li>
+      <li><a href="https://github.com/pideoh/twinscript/issues">Issues</a></li>
+      <li><a href="https://github.com/pideoh/twinscript/blob/main/LICENSE">MIT License</a></li>
+    </ul>
+    <p>The app and this site use design tokens from Primer Primitives and icons from Octicons (both MIT, © GitHub Inc.); see <a href="https://github.com/pideoh/twinscript/blob/main/THIRD-PARTY-NOTICES.md">THIRD-PARTY-NOTICES.md</a>.</p>
+  </div>
+</footer>
+</body>
+</html>
