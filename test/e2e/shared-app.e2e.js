@@ -12,6 +12,8 @@ const { openApp } = setup();
 const SHARED = desktopOnly('the desktop apps of a file are shared');
 const reused = { skip: !DESKTOP ? SHARED.skip : process.env.E2E_DESKTOP_FRESH === '1' && 'E2E_DESKTOP_FRESH=1' };
 let first, second;
+// The window size of a freshly launched app: 1280 x 720, or less on a smaller screen (a CI runner's).
+let launchSize;
 
 // Addresses the page's content security policy lets it reach. Every request to them is answered by a
 // route: the first test's on the page, the second test's on the context, which a page route left
@@ -34,6 +36,7 @@ const reach = (page) =>
 test('a test can leave storage, routes, init scripts, listeners, a download and a key behind', reused, async () => {
   const { page, close } = await openApp('');
   first = desktopOf(page).app;
+  launchSize = await page.evaluate(() => [innerWidth, innerHeight]);
   await page.route(HTTP, (route) =>
     route.fulfill({ status: 200, body: 'routed', headers: { 'Access-Control-Allow-Origin': '*' } }),
   );
@@ -98,7 +101,7 @@ test('the next test of the file gets the same app with none of it', reused, asyn
     database: false,
     initScript: null,
     key: '',
-    size: [1280, 720],
+    size: launchSize,
   });
   assert.equal(page.listenerCount('dialog'), 0, 'no dialog handler of the earlier test');
   assert.deepEqual(await app.evaluate(() => globalThis.e2eDownloads), []);
@@ -110,7 +113,7 @@ test('a test after one that emulated a viewport gets another app, at the usual s
   const { page, close } = await openApp('');
   second = desktopOf(page).app;
   assert.ok(second !== first, 'a new app');
-  assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight]), [1280, 720]);
+  assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight]), launchSize);
   await close();
 });
 

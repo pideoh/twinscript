@@ -26,7 +26,7 @@
 // for the file's next test that asks for the same launch options (display language, color scheme).
 // Apps are never shared between files, which run in parallel. Brought back means: the test's
 // listeners, init scripts and routes (HTTP and WebSocket) removed; the window back on the 404 page,
-// at 1280 x 720 and zoom 1; the profile's storage (IndexedDB, localStorage, sessionStorage, cookies,
+// at the size it was given at launch and zoom 1; the profile's storage (IndexedDB, localStorage, sessionStorage, cookies,
 // caches) and HTTP cache cleared; downloads and the in-memory key store emptied; click-through off
 // and the global shortcuts on, as the main process starts them. Each part is then checked, and the
 // app is closed instead of kept when a check fails, when the test failed, or when the test did
@@ -111,8 +111,9 @@ function replaceMainProcess({ app, ipcMain, session }, { downloads, sep, channel
 }
 
 // Runs in the main process when a test is done with the app: what the main process keeps between
-// page loads goes back to its state at launch. Returns what could not be (empty when all could).
-async function resetMainProcess({ BrowserWindow, session }, { width, height }) {
+// page loads goes back to its state at launch. `size` is the content size the window had then
+// (1280 x 720 unless the screen is smaller). Returns what could not be (empty when all could).
+async function resetMainProcess({ BrowserWindow, session }, { width, height, size }) {
   const problems = [];
   const windows = BrowserWindow.getAllWindows();
   if (windows.length !== 1 || globalThis.e2eWindowsOpened) problems.push('another window was opened');
@@ -128,7 +129,7 @@ async function resetMainProcess({ BrowserWindow, session }, { width, height }) {
   await session.defaultSession.clearStorageData();
   await session.defaultSession.clearCache();
   const [w, h] = win.getContentSize();
-  if (w !== width || h !== height) problems.push(`the window is ${w} x ${h}`);
+  if (w !== size[0] || h !== size[1]) problems.push(`the window is ${w} x ${h}, not ${size.join(' x ')}`);
   return problems;
 }
 
@@ -159,8 +160,11 @@ export async function launchDesktop({ locale, colorScheme }) {
     await page.goto(BLANK);
     await app.evaluate(({ session }) => session.defaultSession.clearStorageData());
     await app.evaluate(replaceMainProcess, { downloads, sep, channels: CHANNELS });
-    await app.evaluate(({ BrowserWindow }, { width, height }) => {
-      BrowserWindow.getAllWindows()[0]?.setContentSize(width, height);
+    // On a screen smaller than that (a CI runner's), the window is as large as the screen allows.
+    const size = await app.evaluate(({ BrowserWindow }, { width, height }) => {
+      const [win] = BrowserWindow.getAllWindows();
+      win?.setContentSize(width, height);
+      return win?.getContentSize();
     }, VIEWPORT);
     launched.set(page, { app, downloads });
     let closed;
@@ -168,7 +172,7 @@ export async function launchDesktop({ locale, colorScheme }) {
       closed ??= app.close().finally(() => rm(profile, { recursive: true, force: true }));
       return closed;
     };
-    return { context: app.context(), page, close, app, profile, downloads };
+    return { context: app.context(), page, close, app, profile, downloads, size };
   } catch (error) {
     await app?.close().catch(() => {});
     await rm(profile, { recursive: true, force: true });
@@ -271,7 +275,7 @@ async function dropWebSocketRoutes(target) {
 // Brings a shared app back to the state of a fresh launch (see the comment at the top). Throws
 // when that is not possible or cannot be confirmed; the caller then closes the app.
 async function reset(desktop, lease) {
-  const { app, page, context, profile, downloads } = desktop;
+  const { app, page, context, profile, downloads, size } = desktop;
   for (const undo of lease.overrides) undo();
   if (lease.lasting.size) throw new Error(`the test used ${[...lease.lasting].join(', ')}`);
   if (page.isClosed()) throw new Error('the window was closed');
@@ -294,7 +298,7 @@ async function reset(desktop, lease) {
     await window.captionOverlay.setClickThrough(false);
     await window.appShortcuts.setEnabled(true);
   });
-  const problems = await app.evaluate(resetMainProcess, VIEWPORT);
+  const problems = await app.evaluate(resetMainProcess, { ...VIEWPORT, size });
   if (problems.length) throw new Error(problems.join('; '));
   await rm(downloads, { recursive: true, force: true });
   await mkdir(downloads);
