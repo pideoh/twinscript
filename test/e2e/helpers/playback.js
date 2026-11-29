@@ -138,6 +138,27 @@ export const lineInView = (page, index) =>
     return line.top >= log.top - 1 && line.bottom <= log.bottom + 1;
   }, index);
 
+// Scrolls the transcript by `deltaY` with the mouse wheel, as a reader does, and waits until the page
+// has received the wheel event. mouse.wheel returns before that: the event reaches a page's (passive)
+// listeners later, how much later depends on the machine, and a window in the background gets it later
+// still.
+export async function wheelTranscript(page, deltaY) {
+  await page.evaluate(() => {
+    window.__wheeled = false;
+    document.getElementById('log').addEventListener(
+      'wheel',
+      () => {
+        window.__wheeled = true;
+      },
+      { once: true, passive: true },
+    );
+  });
+  const box = await page.locator('#log').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, deltaY);
+  await page.waitForFunction(() => window.__wheeled);
+}
+
 // The object URLs the page makes and revokes, kept in window.__urls, as an init script for openApp.
 export const urlWatch = {
   script: () => {

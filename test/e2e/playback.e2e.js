@@ -28,6 +28,7 @@ import {
   translated,
   urlWatch,
   wavFile,
+  wheelTranscript,
 } from './helpers.js';
 
 const { openApp } = setup();
@@ -143,9 +144,7 @@ test('the line being spoken is marked and kept in view while playing, until the 
   await inView(page, 50);
 
   // The reader scrolls: the transcript is left where they put it.
-  await page.mouse.move(640, 300);
-  await page.mouse.wheel(0, -300);
-  await page.waitForFunction(() => !document.getElementById('jump').hidden);
+  await wheelTranscript(page, -300);
   await page.fill('#playerSeek', '20000');
   await spokenLine(page, 10);
   assert.ok(!(await lineInView(page, 10)), 'not brought back into view');
@@ -164,7 +163,7 @@ test('the line being spoken is marked and kept in view while playing, until the 
   await spokenLine(page, 15);
   await inView(page, 15);
   // And so does pressing play, after the reader scrolled away.
-  await page.mouse.wheel(0, 2000);
+  await wheelTranscript(page, 2000);
   await page.fill('#playerSeek', '8000');
   await spokenLine(page, 4);
   assert.ok(!(await lineInView(page, 4)));

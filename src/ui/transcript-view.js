@@ -270,9 +270,9 @@ export function createTranscriptView({
     const view = els.log.getBoundingClientRect();
     const line = el.getBoundingClientRect();
     const by = scrollToShow({ top: line.top - view.top, bottom: line.bottom - view.top }, els.log.clientHeight);
-    if (!by) return;
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    els.log.scrollTo({ top: els.log.scrollTop + by, behavior: still ? 'auto' : 'smooth' });
+    // At once, not animated: an animation can be held back in a window that is covered or not shown,
+    // and would still be running when the reader scrolls themselves.
+    if (by) els.log.scrollTop += by;
   }
   // Marks the session's line `index` as the one being spoken (null: none); follow: keep it in view
   // again from now on (playback was started).
