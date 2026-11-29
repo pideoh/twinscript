@@ -6,7 +6,11 @@
 import { RateLimitError } from '../translation/translator.js';
 import { MessageError } from '../ui/message-error.js';
 import {
+  answerCoverage,
+  answerStep,
   chooseClips,
+  isSilence,
+  MIN_STEP_MS,
   mergeWords,
   nextPart,
   numberSpeakers,
@@ -18,6 +22,7 @@ import {
   referenceLayout,
   resolvePart,
   SAMPLE_RATE,
+  takeAnswer,
   usageFromAnswer,
   wavBytes,
   wordsFromAnswer,
@@ -27,7 +32,6 @@ export const MODEL = 'gemini-3.5-transcribe';
 export const HOST = 'https://generativelanguage.googleapis.com';
 export const WAV = 'audio/wav';
 const POLL_MS = 2_000;
-const MIN_STEP_MS = 30_000; // a part reaches at least this far past the overlap, so the parts move on
 const MAX_POLLS = 150; // five minutes
 
 // ---------- requests ----------
@@ -212,8 +216,11 @@ export class GeminiDiarizer {
  * Labels the speakers of a recording. pieces: [{ samples: Int16Array }] at `rate`, played one after
  * another (audio time). diarizer: upload / analyze / remove as GeminiDiarizer. onProgress({ step:
  * 'upload' | 'analyze', part, parts }); onUsage(usageMetadata, model) for every answer; onPart(report)
- * with what each part found (no speech text). A part whose answer is cut off ('incomplete') is tried
- * once more at half the length; a second cut-off is an error. Every upload is deleted, also when a
+ * with what each answer found and how far it was taken (no speech text). A part whose answer is cut
+ * off ('incomplete') is tried once more at half the length; a second cut-off is an error. A
+ * completed answer is taken only as far as it is good, and the next part starts there (see
+ * speakers.js: answerCoverage, takeAnswer, answerStep); every request is counted through onUsage,
+ * and the number of parts in onProgress grows when that happens. Every upload is deleted, also when a
  * request fails or `signal` aborts. requireSpeakers: false accepts a recording in which no word could
  * be given a speaker (for a transcript, which needs the words more than the speakers).
  * Resolves with { speakers: [{ id, name }], words: [{ startMs, endMs, speaker, text, space? }], uncertain },
@@ -239,13 +246,20 @@ export async function labelSpeakers({
   let startMs = 0;
   let partMax = maxMs;
   let index = 0;
+  let extra = 0; // requests made in this stretch because an answer was not whole
+  const silentAfter = (fromMs, toMs) => isSilence(pieces, fromMs, toMs, rate);
   for (;;) {
     let part = nextPart(startMs, totalMs, { maxMs: partMax, overlapMs });
     let retried = false;
+    let first = null; // the first answer for this start, when it was asked again with a shorter cut
     let result;
+    let endMs;
     for (;;) {
       signal?.throwIfAborted();
-      const parts = index + planParts(totalMs - part.startMs, { maxMs: partMax, overlapMs }).length;
+      // This part and the ones still planned after it: grows when an answer is taken short.
+      const rest =
+        part.endMs >= totalMs ? 0 : planParts(totalMs - (part.endMs - overlapMs), { maxMs: partMax, overlapMs }).length;
+      const parts = index + 1 + rest;
       const clips = index ? chooseClips(words, { speakers: order }) : [];
       const layout = referenceLayout(clips);
       const bytes = wavBytes(partAudio(pieces, part, layout, rate), rate);
@@ -263,6 +277,14 @@ export async function labelSpeakers({
       } catch {
         /* counting must never break the labeling */
       }
+      if (answer.status === 'incomplete' && first) {
+        // The shorter cut came back cut off: the first answer for this start is kept as it came.
+        ({ result, part } = first);
+        endMs = part.endMs;
+        extra = 0;
+        order = [...order, ...result.added];
+        break;
+      }
       if (answer.status === 'incomplete') {
         if (retried) throw new MessageError('error.speakersIncomplete');
         // Once more with half as much (a short part is sent again as it is); later parts keep that length.
@@ -278,11 +300,34 @@ export async function labelSpeakers({
         overlapMs,
         newSpeaker: () => `p${++count}`,
       });
-      order = [...order, ...result.added];
+      const coverage = answerCoverage(answer.words, layout, part);
+      const take = takeAnswer(coverage, part, { silentAfter, overlapMs });
+      // A different cut of the same start: half as long (as for a cut-off answer), this time only.
+      const shorter = nextPart(startMs, totalMs, {
+        maxMs: Math.max(overlapMs + MIN_STEP_MS, Math.floor((part.endMs - part.startMs) / 2)),
+        overlapMs,
+      });
+      let step = answerStep(take, { retried, extra, canRetry: shorter.endMs < part.endMs });
+      // When the shorter cut does not help either, the first answer for this start is kept as it came.
+      if (step === 'keep' && first) step = 'keepFirst';
+      endMs = step === 'resume' ? take.endMs : part.endMs;
+      if (step === 'resume') result.words = result.words.filter((w) => (w.startMs + w.endMs) / 2 < endMs);
       onPart({
         part: index + 1,
         parts,
         durationMs: part.endMs - part.startMs,
+        // How far this answer was taken and why: reason 'whole', 'words' (they stopped), 'labels' (they
+        // stopped) or 'none' (no labels); step 'take', 'resume' (the next part starts takenMs into
+        // this one, less the overlap), 'retry' (asked again with a shorter cut), 'keep' (taken as it
+        // came) or 'keepFirst' (not used: the first answer for this start is taken as it came).
+        taken: {
+          reason: take.reason,
+          step,
+          takenMs: step === 'keepFirst' ? 0 : endMs - part.startMs,
+          wordsMs: coverage.wordsEndMs - part.startMs,
+          labelsMs: coverage.labelsEndMs - part.startMs,
+          tailWords: coverage.tail?.words ?? 0,
+        },
         referenceMs: layout.refMs,
         words: result.words.length,
         speakers: new Set(result.words.map((w) => w.speaker).filter((s) => s != null)).size,
@@ -298,13 +343,28 @@ export async function labelSpeakers({
         overlap: result.overlap,
         uncertain: result.uncertain,
       });
+      if (step === 'retry') {
+        first = { result, part };
+        retried = true;
+        extra++;
+        part = shorter;
+        continue;
+      }
+      if (step === 'keepFirst') {
+        ({ result, part } = first);
+        endMs = part.endMs;
+      }
+      // A part started where this answer stopped is one more request of this stretch; an answer
+      // taken as it came ends the stretch.
+      extra = step === 'resume' ? extra + 1 : 0;
+      order = [...order, ...result.added];
       break;
     }
     uncertain ||= result.uncertain;
     words = index ? mergeWords(words, result.words, part.startMs, part.startMs + overlapMs) : result.words;
     index++;
-    if (part.endMs >= totalMs) break;
-    startMs = part.endMs - overlapMs;
+    if (endMs >= totalMs) break;
+    startMs = endMs - overlapMs;
   }
   if (requireSpeakers ? !words.some((w) => w.speaker != null) : !words.length) {
     throw new MessageError('error.speakersNone');

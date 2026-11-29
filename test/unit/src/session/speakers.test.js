@@ -3,15 +3,21 @@ import { test } from 'node:test';
 import { labelSpeakers } from '../../../../src/session/diarizer.js';
 import { linesFromWords } from '../../../../src/session/recording-transcript.js';
 import {
+  answerCoverage,
+  answerStep,
   assignSpeakers,
   CLIP_GAP_MS,
   CLIP_MS,
+  CUT_MARGIN_MS,
   chooseClips,
+  isSilence,
   LEAD_GAP_MS,
+  MAX_EXTRA_REQUESTS,
   MAX_STRAY_RUN_MS,
   MIN_OVERLAP_DECIDE_SHARE,
   MIN_OVERLAP_DECIDE_WORDS,
   MIN_OVERLAP_WORDS,
+  MIN_STEP_MS,
   mergeWords,
   numberSpeakers,
   OVERLAP_MS,
@@ -25,8 +31,14 @@ import {
   referenceLayout,
   resolvePart,
   SEGMENT_LEAD_MS,
+  SILENCE_LEVEL,
+  STOP_GAP_MS,
   STRAY_MS,
   segmentSpans,
+  soundMs,
+  TAIL_MIN_MS,
+  TAIL_MIN_WORDS,
+  takeAnswer,
   toInt16,
   wavBytes,
   wordsFromAnswer,
@@ -741,4 +753,142 @@ test('a WAV part is 16-bit mono with a correct header and length', () => {
   // 25 minutes at 16 kHz: about 48 MB.
   assert.equal(44 + (PART_MAX_MS / 1000) * 16_000 * 2, 48_000_044);
   assert.ok(OVERLAP_MS < PART_MAX_MS);
+});
+
+// ---------- how far an answer is taken ----------
+
+const NO_CLIPS = { entries: [], refMs: 0 };
+const coverageOf = (words, part = { startMs: 0, endMs: 10 * MIN }, layout = NO_CLIPS) =>
+  answerCoverage(words, layout, part);
+const loud = () => false;
+const quiet = () => true;
+
+test('an answer covers its part as far as its words and its labels go, in audio time', () => {
+  const words = [...run('A', 0, 30_000), ...run('B', 30_000, 30_000)];
+  assert.deepEqual(coverageOf(words), {
+    words: 150,
+    labelled: 150,
+    wordsEndMs: 60_000,
+    tail: null,
+    labelsEndMs: 60_000,
+  });
+  // After 10 s of clips, the part from 5 min: the clips' words do not count, the part's are shifted.
+  const layout = { entries: [], refMs: 10_000 };
+  const sent = [...run('A', 0, 8_000), ...run(null, 10_000, 2 * MIN)];
+  const c = coverageOf(sent, { startMs: 5 * MIN, endMs: 15 * MIN }, layout);
+  assert.equal(c.words, 300);
+  assert.equal(c.labelled, 0);
+  assert.equal(c.wordsEndMs, 7 * MIN);
+  assert.deepEqual(c.tail, { words: 300, fromMs: 5 * MIN });
+});
+
+test('labels end where a long run of unlabelled words begins that lasts to the last word', () => {
+  const words = [...run('A', 0, 2 * MIN), ...run(null, 2 * MIN, 3 * MIN)];
+  const c = coverageOf(words);
+  assert.equal(c.labelsEndMs, 2 * MIN);
+  assert.deepEqual(c.tail, { words: 450, fromMs: 2 * MIN });
+});
+
+test('a few unlabelled words, in the middle or at the end, are not a tail', () => {
+  const middle = [...run('A', 0, MIN), ...run(null, MIN, 30_000), ...run('B', 90_000, MIN)];
+  assert.equal(coverageOf(middle).tail, null);
+  assert.equal(takeAnswer(coverageOf(middle), { startMs: 0, endMs: 150_000 }, { silentAfter: loud }).reason, 'whole');
+  // At the end: long enough but too few words, or enough words but too short.
+  const sparse = [...run('A', 0, MIN), ...run(null, MIN, TAIL_MIN_MS, (TAIL_MIN_MS / TAIL_MIN_WORDS) * 1.2)];
+  assert.ok(coverageOf(sparse).wordsEndMs - MIN >= TAIL_MIN_MS - 2000);
+  assert.equal(coverageOf(sparse).tail, null);
+  const brief = [...run('A', 0, MIN), ...run(null, MIN, TAIL_MIN_MS - 2000, 100)];
+  assert.ok(brief.length - 150 >= TAIL_MIN_WORDS);
+  assert.equal(coverageOf(brief).tail, null);
+});
+
+test('an answer whose words stop with sound after them is taken up to just before its last word', () => {
+  const part = { startMs: 2 * MIN, endMs: 12 * MIN };
+  const c = coverageOf(run('A', 0, 5 * MIN), part); // request time: the part starts at 0
+  let asked;
+  const take = takeAnswer(c, part, {
+    silentAfter: (from, to) => {
+      asked = [from, to];
+      return false;
+    },
+  });
+  assert.deepEqual(asked, [7 * MIN, 12 * MIN], 'the level is read from the last word to the end of the part');
+  assert.deepEqual(take, {
+    reason: 'words',
+    endMs: 7 * MIN - CUT_MARGIN_MS,
+    progress: true,
+    nextStartMs: 7 * MIN - CUT_MARGIN_MS - OVERLAP_MS,
+  });
+});
+
+test('an answer whose words stop before silence, or a little before the end, is whole', () => {
+  const part = { startMs: 0, endMs: 10 * MIN };
+  assert.equal(takeAnswer(coverageOf(run('A', 0, 5 * MIN)), part, { silentAfter: quiet }).reason, 'whole');
+  const near = coverageOf(run('A', 0, 10 * MIN - STOP_GAP_MS + 1000));
+  assert.deepEqual(takeAnswer(near, part, { silentAfter: loud }), {
+    reason: 'whole',
+    endMs: 10 * MIN,
+    progress: true,
+    nextStartMs: 9 * MIN,
+  });
+});
+
+test('an answer whose labels stop is taken up to its last labelled word, even when its words stop too', () => {
+  const part = { startMs: 0, endMs: 10 * MIN };
+  const words = [...run('A', 0, 3 * MIN), ...run(null, 3 * MIN, 2 * MIN)];
+  for (const silentAfter of [loud, quiet]) {
+    const take = takeAnswer(coverageOf(words), part, { silentAfter });
+    assert.equal(take.reason, 'labels');
+    assert.equal(take.endMs, 3 * MIN);
+  }
+});
+
+test('an answer without labels in its part is taken nowhere', () => {
+  const part = { startMs: 0, endMs: 10 * MIN };
+  const take = takeAnswer(coverageOf(run(null, 0, 10 * MIN)), part, { silentAfter: loud });
+  assert.deepEqual(take, { reason: 'none', endMs: 0, progress: false, nextStartMs: -OVERLAP_MS });
+});
+
+test('an answer taken short moves on only when it reaches the minimum step past the overlap', () => {
+  const part = { startMs: 4 * MIN, endMs: 14 * MIN };
+  const edge = part.startMs + OVERLAP_MS + MIN_STEP_MS;
+  const at = (endMs) => takeAnswer(coverageOf(run('A', 0, endMs - 4 * MIN), part), part, { silentAfter: loud });
+  assert.equal(at(edge + CUT_MARGIN_MS).progress, true);
+  assert.ok(at(edge + CUT_MARGIN_MS).nextStartMs >= part.startMs + MIN_STEP_MS, 'the next part starts later');
+  assert.equal(at(edge + CUT_MARGIN_MS - 400).progress, false);
+  // A part no longer than that is complete when it is taken whole.
+  const short = { startMs: 4 * MIN, endMs: 5 * MIN };
+  assert.equal(takeAnswer(coverageOf(run('A', 0, MIN), short), short, { silentAfter: loud }).progress, true);
+});
+
+test('what is done with an answer: taken, gone on from, asked again once, or kept as it came', () => {
+  const take = (reason, progress = true) => ({ reason, progress });
+  assert.equal(answerStep(take('whole'), { extra: MAX_EXTRA_REQUESTS }), 'take');
+  assert.equal(answerStep(take('words')), 'resume');
+  assert.equal(answerStep(take('labels')), 'resume');
+  assert.equal(answerStep(take('labels'), { retried: true }), 'resume');
+  assert.equal(answerStep(take('none', false)), 'retry');
+  assert.equal(answerStep(take('words', false)), 'retry');
+  assert.equal(answerStep(take('labels', false)), 'retry');
+  assert.equal(answerStep(take('none', false), { retried: true }), 'keep');
+  assert.equal(answerStep(take('none', false), { canRetry: false }), 'keep', 'the same cut gives the same answer');
+  assert.equal(answerStep(take('words'), { extra: MAX_EXTRA_REQUESTS }), 'keep');
+  assert.equal(answerStep(take('none', false), { extra: MAX_EXTRA_REQUESTS }), 'keep');
+});
+
+test('silence is told from sound by the level of the recording, across pieces', () => {
+  const second = RATE;
+  const level = Math.round(SILENCE_LEVEL * 0x8000);
+  const tone = (n, value) => Int16Array.from({ length: n }, (_, i) => (i % 2 ? value : -value));
+  // 3 s of sound split over two pieces, then 5 s of a hum just under the level, then 1 s of sound.
+  const pieces = [
+    { samples: tone(2 * second, 1000) },
+    { samples: Int16Array.from([...tone(second, 1000), ...tone(5 * second, level - 2), ...tone(second, level + 2)]) },
+  ];
+  assert.equal(soundMs(pieces, 0, 3000, RATE), 3000);
+  assert.equal(soundMs(pieces, 1000, 9000, RATE), 2000 + 1000);
+  assert.equal(soundMs(pieces, 3000, 8000, RATE), 0);
+  assert.equal(isSilence(pieces, 3000, 9000, RATE), true, 'a second of sound is not speech worth asking for');
+  assert.equal(isSilence(pieces, 0, 9000, RATE), false);
+  assert.equal(isSilence(pieces, 8000, 20_000, RATE), true, 'past the end is silence');
 });

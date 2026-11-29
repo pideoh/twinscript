@@ -23,6 +23,19 @@
 // are given times between their neighbours in the answer (placeStrayWords) before anything sorts
 // the words by time.
 //
+// An answer with status "completed" is not always whole (measured): it can stop long before the end
+// of the audio sent (the last word at 290 s of about 760 s, the rest of the speech absent), carry
+// speaker labels only for its beginning (up to about 6:30 of a 25-minute part, none after), or carry
+// none for the part. Which happens depends on where the recording is cut; the same request gives
+// the same answer again. So an answer is taken only as far as it is good (answerCoverage,
+// takeAnswer): up to its last word when the audio after that is not silence (soundMs), or up to its
+// last labelled word when a long unlabelled tail follows; the next part starts there, with the
+// usual overlap, so the overlap and the clips decide the speakers across the new joint as across any
+// other. A part with no labels at all, or one that would not move on, is asked once more with a
+// different cut (half the length); then it is kept as it came, its words without a speaker. The
+// requests made because an answer was not whole are bounded per stretch (answerStep), and a part
+// taken short always reaches MIN_STEP_MS past its overlap, so the parts always move on.
+//
 // Words keep their text (in memory only), so the same pass can also make a new transcript
 // (src/session/recording-transcript.js). A word the model gave no speaker is kept with no label: it
 // is never matched to a speaker, but its text is not lost.
@@ -57,6 +70,38 @@ export const STRAY_MS = 60_000;
 export const MAX_STRAY_RUN_MS = 30_000;
 // A segment is created when the recognizer first hears it, about this long after the words began.
 export const SEGMENT_LEAD_MS = 1_000;
+// A part taken short reaches at least this far past its overlap, so the next part starts at least
+// this much later than it did and the parts always move on.
+export const MIN_STEP_MS = 30_000;
+// The words of an answer stopped early when at least this much of the part follows its last word
+// and that audio is not silence. Longer than a pause in a conversation is expected to be, so that a
+// part whose last speaker simply stops a little before the cut is whole; the measured stop left
+// about 470 s.
+export const STOP_GAP_MS = 15_000;
+// A part whose words stopped is taken up to this much before its last word ends: a word lasts under
+// a second, so the word the answer stopped in is not kept. The next part, which starts an overlap
+// earlier, has it.
+export const CUT_MARGIN_MS = 1_000;
+// Silence: the level (RMS, full scale 1) of a window of LEVEL_WINDOW_MS is below SILENCE_LEVEL,
+// about -50 dBFS. That is far below speech recorded at a usable level (PC audio is brought up
+// towards about -14 dBFS, src/speech/auto-gain.js) and above the -66 dBFS under which that code
+// takes nothing to be playing. A stretch is silence when its windows above that level add up to
+// less than SOUND_MIN_MS: a click, a cough or a chair moved is under a second, two seconds of sound
+// are a few words.
+export const SILENCE_LEVEL = 0.003;
+export const LEVEL_WINDOW_MS = 250;
+export const SOUND_MIN_MS = 2_000;
+// Labels stopped early when the words after the last labelled word of a part are at least
+// TAIL_MIN_WORDS and span at least TAIL_MIN_MS. A minute of conversation holds about 150 words; a
+// third of that over a minute is speech the labels left out, not a few words the model left
+// unlabelled here and there. The measured tails were about 18 minutes and whole parts.
+export const TAIL_MIN_WORDS = 50;
+export const TAIL_MIN_MS = 60_000;
+// At most this many requests per stretch are made because an answer was not whole (a part started
+// where an answer stopped, or a part asked again with a different cut); a stretch ends with a part
+// taken as it came. The measured failures happened once per part, so three leave room for a second
+// failure at the new cut and one more try, and cap a stretch at about four times the price of a part.
+export const MAX_EXTRA_REQUESTS = 3;
 
 // ---------- answers ----------
 
@@ -237,6 +282,85 @@ export function planParts(totalMs, { maxMs = PART_MAX_MS, overlapMs = OVERLAP_MS
 export function nextPart(startMs, totalMs, { maxMs = PART_MAX_MS, overlapMs = OVERLAP_MS } = {}) {
   const length = Math.max(maxMs, overlapMs + 1000);
   return { startMs, endMs: Math.min(totalMs, startMs + length) };
+}
+
+// ---------- how far an answer is taken ----------
+
+/**
+ * Where one part's answer covers the part. words: wordsFromAnswer() of it (request time, with
+ * `label`); layout: referenceLayout() of its clips; part: { startMs, endMs } in audio time. Only the
+ * words of the part count, not those of the clips. Returns, in audio time,
+ *   { words, labelled: words with a label, wordsEndMs: where the last word ends (part.startMs with
+ *     none), tail: { words, fromMs } the words after the last labelled one when they are a tail
+ *     (TAIL_MIN_WORDS and TAIL_MIN_MS) or null, labelsEndMs: where the tail starts (wordsEndMs with
+ *     no tail) }.
+ */
+export function answerCoverage(words, layout, part, { tailWords = TAIL_MIN_WORDS, tailMs = TAIL_MIN_MS } = {}) {
+  const shift = part.startMs - layout.refMs;
+  const inPart = words
+    .filter((w) => mid(w) >= layout.refMs)
+    .map((w) => ({ startMs: w.startMs + shift, endMs: w.endMs + shift, label: w.label }))
+    .filter((w) => mid(w) >= part.startMs && mid(w) <= part.endMs)
+    .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+  let wordsEndMs = part.startMs;
+  let last = -1;
+  let labelled = 0;
+  inPart.forEach((w, i) => {
+    wordsEndMs = Math.max(wordsEndMs, w.endMs);
+    if (w.label != null) [last, labelled] = [i, labelled + 1];
+  });
+  const after = inPart.slice(last + 1);
+  const fromMs = after.length ? after[0].startMs : wordsEndMs;
+  const tail = after.length >= tailWords && wordsEndMs - fromMs >= tailMs ? { words: after.length, fromMs } : null;
+  return { words: inPart.length, labelled, wordsEndMs, tail, labelsEndMs: tail ? fromMs : wordsEndMs };
+}
+
+/**
+ * How far one part's answer is taken, and why. coverage: answerCoverage() of it; part: { startMs,
+ * endMs }; silentAfter(fromMs, toMs): whether that stretch of the recording is silence. Returns
+ * { reason, endMs, progress, nextStartMs }:
+ *   'none': the part has a tail and no labelled word at all (endMs: the part's start);
+ *   'labels': its labels stop before a tail (endMs: where the tail starts);
+ *   'words': its words stop STOP_GAP_MS or more before the part's end and the audio after them is
+ *     not silence (endMs: CUT_MARGIN_MS before the last word ends);
+ *   'whole': none of these (endMs: the part's end).
+ * progress: endMs reaches MIN_STEP_MS past the overlap (or the part's end), so a part started at
+ * nextStartMs (endMs less the overlap) would move on.
+ */
+export function takeAnswer(
+  coverage,
+  part,
+  {
+    silentAfter,
+    overlapMs = OVERLAP_MS,
+    minStepMs = MIN_STEP_MS,
+    stopGapMs = STOP_GAP_MS,
+    marginMs = CUT_MARGIN_MS,
+  } = {},
+) {
+  let reason = 'whole';
+  let endMs = part.endMs;
+  if (coverage.tail && !coverage.labelled) [reason, endMs] = ['none', part.startMs];
+  else if (coverage.tail) [reason, endMs] = ['labels', coverage.labelsEndMs];
+  else if (part.endMs - coverage.wordsEndMs >= stopGapMs && !silentAfter(coverage.wordsEndMs, part.endMs)) {
+    [reason, endMs] = ['words', Math.max(part.startMs, coverage.wordsEndMs - marginMs)];
+  }
+  const minEndMs = Math.min(part.endMs, part.startMs + overlapMs + minStepMs);
+  return { reason, endMs, progress: endMs >= minEndMs, nextStartMs: endMs - overlapMs };
+}
+
+/**
+ * What is done with an answer taken as takeAnswer() says: 'take' it whole; 'resume': keep it up to
+ * its endMs and start the next part there; 'retry': ask again for the same start with a different
+ * cut (once per part, and only when `canRetry`: the shorter cut differs from this one); 'keep' it as
+ * it came, words without a speaker included. extra: requests already made in this stretch because
+ * an answer was not whole; once `maxExtra`, an answer is kept as it came.
+ */
+export function answerStep(take, { retried = false, canRetry = true, extra = 0, maxExtra = MAX_EXTRA_REQUESTS } = {}) {
+  if (take.reason === 'whole') return 'take';
+  if (extra >= maxExtra) return 'keep';
+  if (take.reason === 'none' || !take.progress) return !retried && canRetry ? 'retry' : 'keep';
+  return 'resume';
 }
 
 // ---------- reference clips ----------
@@ -621,6 +745,41 @@ function copyRange(pieces, fromMs, toMs, out, at, rate) {
     offset = end;
   }
 }
+
+/**
+ * How much of audio time [fromMs, toMs) of `pieces` is sound: the ms of its windows of
+ * LEVEL_WINDOW_MS whose level (RMS, full scale 1) is SILENCE_LEVEL or more. A last, shorter window
+ * counts for its own length.
+ */
+export function soundMs(pieces, fromMs, toMs, rate = SAMPLE_RATE) {
+  const from = samplesOf(Math.max(0, fromMs), rate);
+  const to = samplesOf(toMs, rate);
+  const size = Math.max(1, samplesOf(LEVEL_WINDOW_MS, rate));
+  const limit = (SILENCE_LEVEL * 0x8000) ** 2;
+  let loud = 0;
+  let sum = 0;
+  let n = 0;
+  let offset = 0;
+  for (const { samples } of pieces) {
+    const end = offset + samples.length;
+    for (let i = Math.max(from, offset); i < Math.min(to, end); i++) {
+      const s = samples[i - offset];
+      sum += s * s;
+      if (++n === size) {
+        if (sum / n >= limit) loud += n;
+        sum = 0;
+        n = 0;
+      }
+    }
+    offset = end;
+  }
+  if (n && sum / n >= limit) loud += n;
+  return (loud * 1000) / rate;
+}
+
+/** Whether audio time [fromMs, toMs) of `pieces` is silence: less than SOUND_MIN_MS of it is sound. */
+export const isSilence = (pieces, fromMs, toMs, rate = SAMPLE_RATE) =>
+  soundMs(pieces, fromMs, toMs, rate) < SOUND_MIN_MS;
 
 /** Total length of `pieces` in ms. */
 export const piecesMs = (pieces, rate = SAMPLE_RATE) =>

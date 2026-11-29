@@ -135,7 +135,8 @@ export default {
   'import.intro': '将根据该文件创建新会话：',
   'import.upload': '文件会分段上传到 Google（Gemini API），每段在分析完成后立即删除。',
   'import.transcript': '生成带说话人的转写，并翻译每一行。全部完成后才会显示会话；没有实时字幕。',
-  'import.cost': '需要用转写模型处理一次录音，并翻译每一行，这些都会产生费用。',
+  'import.cost':
+    '需要用转写模型处理一次录音，并翻译每一行，这些都会产生费用。如果模型对某段录音只回答了一部分，其余部分会重新发送，费用另计。',
   'import.keep': '音频会转换为 16 kHz 单声道，作为会话的录音保存在应用中；原文件不会保存。',
   'import.limits': '可导入最长 {minutes} 分钟、最大 {mb} MB 的文件。',
   'import.cancel': '取消',
@@ -167,7 +168,8 @@ export default {
   'rebuild.replace': '收听时生成的转写仍会保留并可以恢复；之前重新生成的转写将被替换。',
   'rebuild.replaceImported': '导入时生成的转写仍会保留并可以恢复；之前重新生成的转写将被替换。',
   'rebuild.stale': '之前生成的摘要和回答会被标记为基于较早的转写。',
-  'rebuild.cost': '需要再用转写模型处理一次录音，并翻译每一行，这些都会产生费用。',
+  'rebuild.cost':
+    '需要再用转写模型处理一次录音，并翻译每一行，这些都会产生费用。如果模型对某段录音只回答了一部分，其余部分会重新发送，费用另计。',
   'rebuild.upload': '录音会分段上传到 Google（Gemini API），每段在分析完成后立即删除。',
   'rebuild.cancelDialog': '取消',
   'rebuild.confirm': '重新生成',

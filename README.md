@@ -204,6 +204,10 @@ they first speak. Only sessions with a recording can be labeled.
 - A recording longer than 25 minutes is analyzed in parts. Each part starts with short clips of the speakers found so
   far, so that a speaker keeps one label across parts. When that match is not certain, the speakers concerned are left
   without a label in that part rather than guessed, and the editor says so.
+- The model's answer for a part can stop before the end of its speech, or give speakers only for its beginning. The
+  answer is then used as far as it goes, and the rest of the recording is sent again from there. A part that comes
+  back with no speakers at all is asked once more with a different cut; if it still has none, its words are kept
+  without a speaker. At most three such requests are made in a row before a part is taken as it came.
 - Labeling again replaces the labels, names and corrections, after asking.
 
 ### Rebuilding the transcript from the recording
@@ -220,7 +224,8 @@ lines with their times and their speakers, each translated again into the sessio
   with the transcript is not used.
 - Before it starts, the app says what changes: the wording, number and times of the lines; every line is translated
   again; speakers are labeled again; summaries and answers made earlier are marked as made from an earlier
-  transcript; it costs one more pass over the recording and the translations; the recording is uploaded for it.
+  transcript; it costs one more pass over the recording and the translations, and more where an answer for a part of
+  the recording stops early and the rest is sent again; the recording is uploaded for it.
 - The recording is sent in parts and deleted from the Gemini API after each analysis, as for speaker labels; agreeing
   here also covers speaker labels, and the reverse.
 - Progress is shown (uploading and transcribing part 1 of n, adding punctuation where it is missing, then the lines
@@ -251,7 +256,7 @@ rebuilt (`gemini-3.5-transcribe`, with speakers), and every line is translated.
 - Before it starts, the app shows the file's name and length, the languages, and what happens: the file is uploaded to
   the Gemini API in parts and each upload is deleted after the analysis; the transcript is made with speakers and every
   line is translated; it costs one pass over the recording with the transcription model and the translation of every
-  line; the audio is kept in the app as the session's recording, converted to 16 kHz mono (the file itself is not
+  line, and more where an answer for a part of the recording stops early and the rest is sent again; the audio is kept in the app as the session's recording, converted to 16 kHz mono (the file itself is not
   kept). Agreeing here also covers speaker labels and rebuilding.
 - The dialog shows the progress (reading the file, uploading and transcribing part 1 of n, adding punctuation where it
   is missing, the lines translated so far)
@@ -314,7 +319,7 @@ Google Cloud billing), what you send is not used for training, and the prices ar
 | --- | --- |
 | Transcription | about $0.009 per minute (about $0.54 per hour) |
 | Translation | a small token fee per request. A sentence translated into several languages takes one request per language: every sentence with a third language, and speech in a language you did not select when it goes into all of them |
-| Speaker labels (`gemini-3.5-transcribe`) | $2.00 per 1M input tokens (about $0.003 per minute of audio) and $12.00 per 1M output tokens for the transcript with word times. The audio sent is somewhat longer than the recording: each part after the first starts with clips of the known speakers, and parts of a long recording overlap by a minute |
+| Speaker labels (`gemini-3.5-transcribe`) | $2.00 per 1M input tokens (about $0.003 per minute of audio) and $12.00 per 1M output tokens for the transcript with word times. The audio sent is somewhat longer than the recording: each part after the first starts with clips of the known speakers, and parts of a long recording overlap by a minute. Where the answer for a part stops early or loses its speakers, the rest is sent again from there, and a part with no speakers at all is asked once more: at most three more requests in a row |
 | Rebuilding a transcript | the price of speaker labels for the pass over the recording, plus a translation request for every line (one per target language where a line has several), and a request of the translation model for each piece of text that came back with too little punctuation (up to two more for a piece the model leaves without punctuation) |
 | Importing an audio file | the same as rebuilding a transcript, for the length of the file |
 | Summaries and questions | the translation model's token fee; one request each, its input mostly the session's transcript, so a long meeting costs more per question than a short one |

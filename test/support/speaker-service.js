@@ -57,11 +57,23 @@ export function wordsIn(samples) {
 const seconds = (ms) => `${(ms / 1000).toFixed(3)}s`;
 
 /**
+ * Where the part starts in a request's words ([{ startMs, endMs }] in request time): after the first
+ * pause of 1.9 s or more (the 2 s between the reference clips and the part), or 0 when there is none.
+ */
+export function partStartMs(words) {
+  const i = words.findIndex((w, k) => k && w.startMs - words[k - 1].endMs >= 1900);
+  return i > 0 ? words[i].startMs : 0;
+}
+
+/**
  * A diarizer (upload / analyze / remove) over the synthetic audio. options.status(request) gives
  * the answer's status (default 'completed'); options.relabel(value, request) the label of a speaker
- * (default: a rotation per request). Keeps what it was asked in `uploads`, `analyzed`, `removed`.
+ * (default: a rotation per request); options.edit(words, request) changes the words of an answer
+ * ([{ startMs, endMs, label }] in request time; label null: none) and returns the ones to send, as
+ * the real service may stop early or leave words without a speaker. Keeps what it was asked in
+ * `uploads`, `analyzed`, `removed`.
  */
-export function fakeDiarizer({ status = () => 'completed', relabel, fail } = {}) {
+export function fakeDiarizer({ status = () => 'completed', relabel, fail, edit = (words) => words } = {}) {
   const service = { uploads: [], analyzed: [], removed: [], requests: 0 };
   const label = relabel ?? ((value, request) => `spk:${(value / 1000 - 1 + request) % 8}`);
   service.upload = async (bytes, { mime }) => {
@@ -74,10 +86,11 @@ export function fakeDiarizer({ status = () => 'completed', relabel, fail } = {})
     service.analyzed.push(file.name);
     if (fail?.(request)) throw new Error('analysis failed');
     const { samples } = service.uploads.find((u) => u.name === file.name);
-    const annotations = wordsIn(samples).map((w) => ({
+    const words = wordsIn(samples).map((w) => ({ startMs: w.startMs, endMs: w.endMs, label: label(w.value, request) }));
+    const annotations = edit(words, request).map((w) => ({
       type: 'word_info',
       text: 'word',
-      speaker: label(w.value, request),
+      ...(w.label != null && { speaker: w.label }),
       start_offset: seconds(w.startMs),
       end_offset: seconds(w.endMs),
     }));

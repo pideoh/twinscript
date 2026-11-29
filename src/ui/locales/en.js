@@ -144,7 +144,7 @@ export default {
   'import.transcript':
     'The transcript is made with speakers, and every line is translated. The session appears when all of it is done; there are no live captions.',
   'import.cost':
-    'It costs one pass over the recording with the transcription model, and the translation of every line.',
+    'It costs one pass over the recording with the transcription model, and the translation of every line. Where the model answers only part of a stretch of the recording, the rest is sent again, at extra cost.',
   'import.keep':
     "The audio is kept in the app as the session's recording, converted to 16 kHz mono; the file itself is not kept.",
   'import.limits': 'Files of up to {minutes} minutes and {mb} MB can be imported.',
@@ -189,7 +189,7 @@ export default {
     'The transcript the session was imported with stays kept and can be restored; the transcript rebuilt earlier is replaced.',
   'rebuild.stale': 'Summaries and answers made earlier are marked as made from an earlier transcript.',
   'rebuild.cost':
-    'It costs one more pass over the recording with the transcription model, and the translation of every line.',
+    'It costs one more pass over the recording with the transcription model, and the translation of every line. Where the model answers only part of a stretch of the recording, the rest is sent again, at extra cost.',
   'rebuild.upload':
     'The recording is uploaded to Google (Gemini API) in parts, and each upload is deleted as soon as it has been analyzed.',
   'rebuild.cancelDialog': 'Cancel',
