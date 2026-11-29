@@ -4,7 +4,8 @@
 // inside the tab list (`els.tabs`), its panel the `[role="tabpanel"]` with the same `data-view`. A
 // further tab is its markup (a tab in the list, in the order shown, and a panel) plus, if its panel
 // has to be brought up to date when shown, an entry in `onShow`. The first tab is the default. Which
-// tab is shown is not stored.
+// tab is shown is not stored. The page's body carries the shown tab's name as `data-tab`, for the
+// styles that depend on it (the main button's look in `styles.css`).
 
 // Which tab is shown after `event`, from the tabs' names in order (`names`) and the one shown now
 // (`current`). event: { type: 'opened' } (a session is shown), { type: 'started' } (a run starts),
@@ -42,6 +43,7 @@ export function createViews({ els, onShow = {} }) {
   function show(name) {
     if (!names.includes(name)) return;
     shown = name;
+    els.tabs.ownerDocument.body.dataset.tab = name;
     for (const tab of tabs) {
       const selected = tab.dataset.view === name;
       tab.setAttribute('aria-selected', String(selected));
