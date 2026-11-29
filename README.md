@@ -22,6 +22,7 @@ down and shows the translation beside it. The interface is available in English,
 **After the meeting**
 
 - Keeps each session with its audio, and exports the transcript as text, Markdown, CSV or SRT.
+- Plays a session's recording, marking the line being spoken; pressing a line's time plays from there.
 - Summarizes a session with a template, at the length and in the language you choose.
 - Answers questions about the meeting, citing the lines of the transcript it relies on.
 - Tells the speakers apart from the recording and labels each line with who said it.
@@ -152,9 +153,18 @@ a separate setting, are used [for translation](#how-it-translates-modeled-on-sim
   translation, source only, or translation only) and the recordings.
 
 Here a recorded session is open, with the speakers' names on its lines and its actions in the header (Speakers, Label
-speakers, Rebuild transcript, Download):
+speakers, Rebuild transcript, Download), and the player of its recording at the bottom of the Transcript tab:
 
-![A recorded session between two people: earlier sessions in the list on the left, each line with its time, its speaker's name, the text and its translation, and in the header Speakers, Label speakers, Rebuild transcript and Download](docs/recorded-session.png)
+![A recorded session between two people: earlier sessions in the list on the left, each line with its time, its speaker's name, the text and its translation, in the header Speakers, Label speakers, Rebuild transcript and Download, and under the transcript the player of the recording](docs/recorded-session.png)
+
+### Playing a recording
+
+A session with a recording has a player at the bottom of the Transcript tab: play and pause, the time played and the
+length, a seek bar, and the speed (0.75× to 2×). While it plays, the line being spoken is marked and kept in view; if
+you scroll the transcript yourself, it stays where you put it until you press play or a line's time again. The time at
+the left of each line plays the recording from a moment before that line, so that its first words are heard. A session that was stopped and started again plays its recordings
+one after another, without the pauses between them. The player is not shown while listening, and the recording is
+played from your computer: nothing is sent anywhere.
 
 ### Summaries
 
@@ -362,7 +372,8 @@ this month, last month and everything recorded, and each saved session.
   translation model, which takes one more request for such a sentence. A language that is not selected but is written
   like a selected one (French when only English uses the Latin alphabet) is taken for that one.
 - In the desktop app on Windows, translations are not read aloud while PC audio is captured ([why](#reading-translations-aloud)).
-- Recordings (WebM) carry no duration information, so some players cannot seek in them.
+- Downloaded recordings (WebM) carry no duration information, so some other players cannot seek in them. The app's
+  own player can.
 
 ## How it works
 
