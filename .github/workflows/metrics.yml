@@ -4,7 +4,7 @@
 #
 # Uses RELEASE_PR_TOKEN, the token release.yml already has. For this workflow it needs "Administration:
 # read" on the repository for the traffic figures, which the workflow's own token cannot read, and the
-# account permission "Gists: read and write" for the push.
+# account permission "Gists: read and write" to write the gist.
 name: metrics
 on:
   schedule:
@@ -32,9 +32,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      # A gist is a git repository of its own. gh reads the token from GH_TOKEN, and `gh auth setup-git`
-      # lets git use it for gist.github.com too, so neither the token nor the gist's id appears on a
-      # command line or in the log (GitHub masks secrets in the output).
+      # The gist is read as the git repository it is and written through the API, which is what the
+      # token's gist permission covers (a push with git was refused). gh reads the token from GH_TOKEN,
+      # so neither the token nor the gist's id appears on a command line or in the log (GitHub masks
+      # secrets in the output).
       - name: Fetch the figures recorded so far
         run: |
           if [ -z "$GH_TOKEN" ]; then
@@ -45,7 +46,6 @@ jobs:
             echo "::error::The secret METRICS_GIST_ID is not set or is not a gist id."
             exit 1
           fi
-          gh auth setup-git
           git clone --quiet --depth 1 "https://gist.github.com/$GIST.git" "$RUNNER_TEMP/metrics"
       - name: Record this week's figures
         run: node scripts/record-metrics.mjs "$RUNNER_TEMP/metrics"
@@ -57,6 +57,6 @@ jobs:
             echo "Nothing new to record."
             exit 0
           fi
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --quiet -m "chore: record metrics for $(date -u +%F)"
-          git push --quiet origin HEAD
+          for file in *.csv; do
+            jq -Rs --arg name "$file" '{($name): {content: .}}' "$file"
+          done | jq -s '{files: add}' | gh api --silent --method PATCH "gists/$GIST" --input -
