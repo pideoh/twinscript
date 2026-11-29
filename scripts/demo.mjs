@@ -1,17 +1,22 @@
-// Pictures of the demo mode (?mock=1) for the README: the animation of two-language listening at the
-// top, and stills of what it does not show (three languages, a summary, questions, a recorded session
-// with speaker names).
+// Pictures of the demo mode (?mock=1) for the README: the animation at the top, and stills of what it
+// does not show (three languages, a recorded session with speaker names) or shows only in passing (a
+// summary, two questions).
 //
-//   node scripts/demo.mjs [out.png]          the animation; default docs/demo.png
-//   node scripts/demo.mjs --stills [dir]     three-languages.png, summary.png, questions.png,
-//                                            recorded-session.png; default docs/
+//   node scripts/demo.mjs [out.png] [--frames dir]   the animation; default docs/demo.png. --frames
+//                                                    also writes each frame as a PNG into dir
+//   node scripts/demo.mjs --stills [dir]             three-languages.png, summary.png, questions.png,
+//                                                    recorded-session.png; default docs/
+//
+// The animation is one loop of the whole use: listening in two languages, stopping, a summary on the
+// Summary tab, a question answered on the Questions tab. It and the stills take the same steps.
 //
 // No API key or microphone is needed. Needs Chrome (set PW_CHANNEL to use another installed
 // browser). Animation frames are plain screenshots joined into an APNG here, so no encoder is
-// required. Every picture starts from the same fixed time, so the name of the new session is the
-// same on every run; the stills' clock only moves when the script moves it, so every date and time
-// they show is the same too. The demo cannot record, so the recorded session is written into the
-// page's storage the way the app stores one: an invented meeting and a silent recording.
+// required; a screen that stays the same is one frame shown longer, not repeated frames. Every
+// picture starts from the same fixed time and the page's clock only moves when the script moves it,
+// so the name of the new session and every date and time shown are the same on every run. The demo
+// cannot record, so the recorded session is written into the page's storage the way the app stores
+// one: an invented meeting and a silent recording.
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -21,12 +26,13 @@ import { crc32 } from 'node:zlib';
 import { chromium } from 'playwright-core';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const stills = process.argv[2] === '--stills';
-const out = process.argv[stills ? 3 : 2] || join(ROOT, stills ? 'docs' : 'docs/demo.png');
+const args = process.argv.slice(2);
+const stills = args[0] === '--stills';
+const framesAt = args.indexOf('--frames');
+const framesDir = framesAt >= 0 ? args.splice(framesAt, 2)[1] : null;
+const out = args[stills ? 1 : 0] || join(ROOT, stills ? 'docs' : 'docs/demo.png');
 const WIDTH = 1100;
 const HEIGHT = 660;
-const FRAMES = 40;
-const FRAME_MS = 500;
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const server = createServer(async (req, res) => {
@@ -65,34 +71,21 @@ async function openDemo({ scale = 1, clock } = {}) {
 // The time every picture starts from.
 const START = Date.UTC(2026, 0, 15, 9, 0, 0);
 
-async function record() {
-  const page = await openDemo({ clock: START });
-  const frames = [];
-  const snap = async () => frames.push(await page.screenshot({ type: 'png' }));
-  await snap();
-  await page.click('#toggle');
-  await page.mouse.move(0, 0);
-  for (let i = 1; i < FRAMES; i++) {
-    await page.waitForTimeout(FRAME_MS);
-    await snap();
-  }
-  const apng = toApng(frames);
-  await writeFile(out, apng);
-  console.log(`${out}: ${frames.length} frames, ${(apng.length / 1e6).toFixed(1)} MB`);
-}
-
-// --- Stills: one demo session with three languages, then its summary and two questions about it.
-// The page's clock is stopped once it has loaded and moved on by the script in small steps, so the
-// session starts at the same time on every run and every time it shows comes out the same.
-async function stillPage() {
-  const page = await openDemo({ scale: 2, clock: START });
+// --- The page every picture is taken from: the demo with its clock stopped once it has loaded, then
+// moved on by the script in small steps, so the session starts at the same time on every run and
+// every time it shows comes out the same. recorder: takes animation frames as the clock runs.
+async function steppedPage({ scale = 2, step = 100, recorder } = {}) {
+  const page = await openDemo({ scale, clock: START });
   await page.clock.pauseAt(START + 10_000);
   // Runs the page's clock until the condition holds in the page.
   const until = async (condition, arg) => {
-    for (let ms = 0; !(await page.evaluate(condition, arg)); ms += 100) {
+    await recorder?.frame(page);
+    for (let ms = 0; !(await page.evaluate(condition, arg)); ms += step) {
       if (ms > 120_000) throw new Error(`timed out waiting for ${condition}`);
-      await page.clock.runFor(100);
+      await page.clock.runFor(step);
+      await recorder?.tick(page, step);
     }
+    await recorder?.frame(page);
   };
   const shoot = async (name) => {
     await page.mouse.move(0, 0);
@@ -103,23 +96,29 @@ async function stillPage() {
   return { page, until, shoot };
 }
 
-async function takeStills() {
-  const { page, until, shoot } = await stillPage();
+// --- The steps through the demo meeting, taken by the animation and the stills alike.
 
-  // Three languages: each sentence of the demo meeting, translated into the other two.
-  await page.click('#listenChoices'); // the languages are chosen in the bottom bar's popover
-  await page.selectOption('#langC', 'cmn-Hans-CN');
-  await page.click('#listenChoices');
+// Listens until each sentence of the demo meeting is written down with its `targets` translations
+// (with one, the translation is the segment's text; with more, one line each).
+async function listen({ page, until }, targets) {
   await page.click('#toggle');
-  await until(() => {
+  await until((n) => {
     const done = [...document.querySelectorAll('.seg:not(.live)')];
-    return done.length >= 5 && done.every((seg) => seg.querySelectorAll('.tgt-line:not(.pending)').length === 2);
-  });
+    const translated = (seg) =>
+      n === 1
+        ? seg.querySelector('.tgt:not(.pending)')?.textContent
+        : seg.querySelectorAll('.tgt-line:not(.pending)').length === n;
+    return done.length >= 5 && done.every(translated);
+  }, targets);
+}
+
+async function stop({ page, until }) {
   await page.click('#toggle');
   await until(() => document.getElementById('statusText').textContent === 'Stopped');
-  await shoot('three-languages.png');
+}
 
-  // A summary made with the quick template.
+// A summary made with the quick template.
+async function summarize({ page, until }) {
   await page.click('#tabSummary');
   await page.selectOption('#summaryTemplate', 'preset:quick');
   await page.click('#summarize');
@@ -128,11 +127,12 @@ async function takeStills() {
       document.getElementById('summarize').getAttribute('aria-busy') === 'false' &&
       document.querySelector('#summaryContent li'),
   );
-  await shoot('summary.png');
+}
 
-  // Two questions, each answered with the times of the lines it relies on.
+// Questions, each answered with the times of the lines it relies on.
+async function ask({ page, until }, questions) {
   await page.click('#tabQuestions');
-  for (const [n, question] of ['How is load testing going?', 'When is the report due?'].entries()) {
+  for (const [n, question] of questions.entries()) {
     await page.fill('#question', question);
     await page.click('#ask');
     await until(
@@ -142,6 +142,89 @@ async function takeStills() {
     );
   }
   await page.locator('#question').blur();
+}
+
+// --- The animation. Frames are taken as the page's clock runs: one every `every` ms of page time,
+// each shown for `show` ms, plus one when a step starts waiting and one when it is done. A frame the
+// same as the one before it lengthens that one instead of being added.
+function recorder() {
+  const frames = [];
+  let pace;
+  let since = 0;
+  return {
+    frames,
+    pace(every, show) {
+      pace = { every, show };
+    },
+    async frame(page) {
+      await page.mouse.move(0, 0);
+      const png = await page.screenshot({ type: 'png' });
+      const last = frames.at(-1);
+      if (last?.png.equals(png)) last.ms += pace.show;
+      else frames.push({ png, ms: pace.show });
+      since = 0;
+    },
+    async tick(page, ms) {
+      since += ms;
+      if (since >= pace.every) await this.frame(page);
+    },
+    // How long the last frame stays before what comes next.
+    hold(ms) {
+      frames.at(-1).ms = ms;
+    },
+  };
+}
+
+async function record() {
+  const rec = recorder();
+  const session = await steppedPage({ scale: 1, step: 50, recorder: rec });
+  // Ready to start; then each sentence growing as it is spoken, its translation following, a little
+  // slower than it happens.
+  rec.pace(250, 400);
+  await rec.frame(session.page);
+  rec.hold(1500);
+  await listen(session, 1);
+  rec.hold(1500);
+  await stop(session);
+  rec.hold(1500);
+  // The summary and the answer seen arriving, then each held long enough to read.
+  rec.pace(100, 200);
+  await summarize(session);
+  rec.hold(3500);
+  await ask(session, ['How is load testing going?']);
+  await rec.frame(session.page);
+  rec.hold(4000);
+
+  const apng = toApng(rec.frames);
+  await writeFile(out, apng);
+  if (framesDir) {
+    await mkdir(framesDir, { recursive: true });
+    for (const [i, { png }] of rec.frames.entries()) {
+      await writeFile(join(framesDir, `${String(i).padStart(3, '0')}.png`), png);
+    }
+  }
+  const seconds = rec.frames.reduce((sum, f) => sum + f.ms, 0) / 1000;
+  console.log(`${out}: ${rec.frames.length} frames, ${seconds} s, ${(apng.length / 1e6).toFixed(1)} MB`);
+  console.log(`frame times (ms): ${rec.frames.map((f) => f.ms).join(' ')}`);
+}
+
+// --- Stills: one demo session with three languages, then its summary and two questions about it.
+async function takeStills() {
+  const session = await steppedPage();
+  const { page, shoot } = session;
+
+  // Three languages: each sentence of the demo meeting, translated into the other two.
+  await page.click('#listenChoices'); // the languages are chosen in the bottom bar's popover
+  await page.selectOption('#langC', 'cmn-Hans-CN');
+  await page.click('#listenChoices');
+  await listen(session, 2);
+  await stop(session);
+  await shoot('three-languages.png');
+
+  await summarize(session);
+  await shoot('summary.png');
+
+  await ask(session, ['How is load testing going?', 'When is the report due?']);
   await shoot('questions.png');
 }
 
@@ -204,7 +287,7 @@ const RECORDED = {
 };
 
 async function takeRecordedStill() {
-  const { page, until, shoot } = await stillPage();
+  const { page, until, shoot } = await steppedPage();
   await page.evaluate(
     ({ earlier, recorded }) => {
       // A silent WAV as long as the recording.
@@ -307,7 +390,8 @@ async function takeRecordedStill() {
   await shoot('recorded-session.png');
 }
 
-// --- APNG: the first frame's header, then every frame's image data as an animation frame.
+// --- APNG: the first frame's header, then every frame's image data as an animation frame shown for
+// its own time. frames: [{ png, ms }].
 function chunks(png) {
   const list = [];
   for (let at = 8; at < png.length; ) {
@@ -332,23 +416,22 @@ const u32 = (n) => {
 };
 
 function toApng(frames) {
-  const first = chunks(frames[0]);
+  const first = chunks(frames[0].png);
   const header = first.find((c) => c.type === 'IHDR').data;
   const parts = [
-    frames[0].subarray(0, 8),
+    frames[0].png.subarray(0, 8),
     chunk('IHDR', header),
     chunk('acTL', Buffer.concat([u32(frames.length), u32(0)])),
   ];
   let seq = 0;
-  frames.forEach((png, i) => {
+  frames.forEach(({ png, ms }, i) => {
     const list = chunks(png);
     if (!list.find((c) => c.type === 'IHDR').data.equals(header)) throw new Error(`frame ${i} has another format`);
     const control = Buffer.alloc(26);
     control.writeUInt32BE(seq++, 0);
     control.writeUInt32BE(WIDTH, 4);
     control.writeUInt32BE(HEIGHT, 8);
-    // The last frame is held longer before the loop restarts.
-    control.writeUInt16BE(i === frames.length - 1 ? FRAME_MS * 5 : FRAME_MS, 20);
+    control.writeUInt16BE(ms, 20);
     control.writeUInt16BE(1000, 22);
     parts.push(chunk('fcTL', control));
     for (const c of list.filter((c) => c.type === 'IDAT')) {

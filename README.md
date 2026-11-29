@@ -6,7 +6,7 @@ A desktop app for macOS and Windows that transcribes a meeting in real time and 
 or three. Choose the languages and press "Start translating": Twinscript detects which one is being spoken, writes it
 down and shows the translation beside it. The interface is available in English, Japanese and Simplified Chinese.
 
-![A Japanese and English meeting turning into text as it is spoken, with the translation next to it](docs/demo.png)
+![A Japanese and English meeting turning into text as it is spoken, with the translation next to it; after it is stopped, a summary of the meeting is written on the Summary tab and a question about it is answered on the Questions tab](docs/demo.png)
 
 ## What it does
 
