@@ -90,3 +90,24 @@ export function addUsage(a, b) {
   for (const kind of KINDS) result[kind] = addEntries(kind, a?.[kind], b?.[kind]);
   return result;
 }
+
+/**
+ * Takes `b` out of `a`, never below zero: `left` is what remains of `a`, `rest` the part of `b` that `a`
+ * did not have. Both are records of this version; partial or malformed input reads as in addUsage.
+ */
+export function subtractUsage(a, b) {
+  const left = addUsage(a, emptyUsage());
+  const rest = addUsage(b, emptyUsage());
+  for (const kind of KINDS) {
+    for (const [model, entry] of Object.entries(rest[kind])) {
+      const have = left[kind][model];
+      if (!have) continue;
+      for (const field of Object.keys(entry)) {
+        const taken = Math.min(have[field], entry[field]);
+        have[field] -= taken;
+        entry[field] -= taken;
+      }
+    }
+  }
+  return { left, rest };
+}

@@ -175,6 +175,7 @@ const IDS = [
   'usageSession',
   'usageTotals',
   'usageSessions',
+  'usageDeleteAll',
   'usageUnpriced',
   'usageNote',
   'pricesGroup',

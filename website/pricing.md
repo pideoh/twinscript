@@ -31,6 +31,9 @@ this month, last month and everything recorded, and each saved session.
   imported audio file, on its new session (in the daily totals only, when the import is cancelled or fails). A session without a usage record shows "Not recorded".
 - The totals are kept in the app per day (the last 400 days) and stay when a session is deleted. The demo (`?mock=1`)
   shows made-up usage for its sessions and never adds it to the totals.
+- The trash button on a session's row deletes its usage records, which also takes its amounts out of the totals;
+  "Delete all usage records" empties the totals and every session's records. Both ask first. Only the records in the
+  app are deleted: what Google has billed is not affected.
 - Amounts are estimates at the paid-tier prices listed in the app, with the date they were taken. With a free key
   nothing is charged. Google's billing is what counts.
 - The prices can be changed in Settings → Prices for estimates, for example when they change or when you use another

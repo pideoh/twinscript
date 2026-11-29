@@ -354,10 +354,12 @@
                 <th scope="col" data-i18n="usage.col.title">Title</th>
                 <th scope="col" class="num" data-i18n="usage.col.listening">Listening time</th>
                 <th scope="col" class="num" data-i18n="usage.col.cost">Estimated cost</th>
+                <th scope="col"><span class="visually-hidden" data-i18n="usage.col.delete">Delete</span></th>
               </tr></thead>
               <tbody id="usageSessions"></tbody>
             </table>
           </div>
+          <button type="button" id="usageDeleteAll" class="btn usage-delete-all" data-i18n="usage.deleteAll">Delete all usage records</button>
         </section>
         <p id="usageUnpriced" class="banner" data-variant="warning" hidden></p>
         <p class="caption usage-note"><span id="usageNote"></span> <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener" data-i18n="usage.pricingLink">Gemini API pricing</a></p>

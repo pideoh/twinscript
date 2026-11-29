@@ -1,15 +1,18 @@
 // The usage dialog (what this session, each period and each saved session used, and what it is
 // estimated to cost) and the price fields in the settings dialog. The amounts come from
 // src/usage/usage-stats.js, the prices and the records from the usage log (src/usage/usage-log.js).
+// The records of one session, or all of them, can be deleted here after a confirmation; the usage log
+// decides what that removes.
 
 import { formatDateTime } from '../session/exporter.js';
 import { formatUsd, PRICES } from '../usage/pricing.js';
 import { notAPrice, pendingOverrides as overridesOf, priceModels, priceText } from '../usage/usage-log.js';
 import { formatDuration, sessionRows, totalsRows, usageView } from '../usage/usage-stats.js';
+import { octicon } from './icons.js';
 
 // els: the page's elements; t, getLocale: i18n; settings: the live settings object; getCurrent,
 // getSessions, getRun: the session on screen, the saved sessions, the run in progress (or null);
-// usageLog: { currentPrices, readDailyTotals, accrueListening }; defaultTranslateModel: the translation
+// usageLog: { currentPrices, readDailyTotals, accrueListening, deleteUsage, deleteAllUsage }; defaultTranslateModel: the translation
 // model of an empty field; diarizeModel: the speaker-label model.
 export function createUsageDialog({
   els,
@@ -81,7 +84,8 @@ export function createUsageDialog({
     const sess = getCurrent();
     const recorded = !!sess?.usage;
     const notes = [];
-    if (!recorded) notes.push(t('usage.notRecordedSession'));
+    if (sess?.usageDeleted) notes.push(t('usage.deletedSession'));
+    else if (!recorded) notes.push(t('usage.notRecordedSession'));
     if (sess?.usagePartial) notes.push(t('usage.partialSession'));
     if (sess?.demo) notes.push(t('usage.demoSession'));
     els.usageSessionNote.textContent = notes.join(' ');
@@ -107,24 +111,29 @@ export function createUsageDialog({
     }
 
     // Totals per period, from the daily totals.
+    const daily = usageLog.readDailyTotals();
     els.usageTotals.replaceChildren(
-      ...totalsRows(usageLog.readDailyTotals(), prices).map((r) => {
+      ...totalsRows(daily, prices).map((r) => {
         for (const model of r.unpriced) unpriced.add(model);
         return viewRow(t(`usage.period.${r.period}`), r);
       }),
     );
 
     // Saved sessions, most recent first.
-    const rows = sessionRows(getSessions(), prices);
+    const sessions = getSessions();
+    const rows = sessionRows(sessions, prices);
     els.usageSessions.replaceChildren(
       ...rows.map((r) => {
-        const title = cell(r.title || formatDateTime(r.createdAt), { header: true, className: 'usage-title' });
+        const name = r.title || formatDateTime(r.createdAt);
+        const title = cell(name, { header: true, className: 'usage-title' });
         if (r.demo) title.append(' ', sessionLabel(t('usage.demo')));
         if (r.partial) title.append(' ', sessionLabel(t('usage.partial')));
+        const del = cell('', { className: 'usage-delete' });
+        del.append(deleteButton(r.id, name));
         if (!r.recorded) {
           const none = cell(t('usage.notRecorded'), { className: 'muted' });
           none.colSpan = 2;
-          return row(cell(formatDateTime(r.createdAt)), title, none);
+          return row(cell(formatDateTime(r.createdAt)), title, none, del);
         }
         for (const model of r.view.unpriced) unpriced.add(model);
         return row(
@@ -132,14 +141,17 @@ export function createUsageDialog({
           title,
           cell(formatDuration(r.view.listeningMs), { num: true }),
           cell(costText(r.view.cost.total), { num: true }),
+          del,
         );
       }),
     );
     if (!rows.length) {
-      const none = cell(t('usage.noSessions'), { className: 'muted' });
-      none.colSpan = 4;
+      const none = cell(t(sessions.length ? 'usage.noRecords' : 'usage.noSessions'), { className: 'muted' });
+      none.colSpan = 5;
       els.usageSessions.append(row(none));
     }
+    // Nothing is left to delete: no row of a session and no day in the totals.
+    els.usageDeleteAll.disabled = !rows.length && !Object.keys(daily.days).length;
 
     els.usageUnpriced.textContent = unpriced.size ? t('usage.unpriced', { models: [...unpriced].join(', ') }) : '';
     els.usageUnpriced.hidden = !unpriced.size;
@@ -150,6 +162,31 @@ export function createUsageDialog({
       .filter(Boolean)
       .join(' ');
   }
+
+  // The delete button of a session's row: `name` is what the row shows as its title.
+  function deleteButton(id, name) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'icon-btn';
+    button.title = t('usage.deleteSession', { title: name });
+    button.setAttribute('aria-label', button.title);
+    button.append(octicon('trash'));
+    button.onclick = () => {
+      const sess = getSessions().find((s) => s.id === id);
+      if (!sess || !confirm(t('usage.deleteSessionConfirm', { title: name }))) return;
+      usageLog.deleteUsage(sess);
+      renderUsage();
+      els.usageDeleteAll.focus();
+    };
+    return button;
+  }
+  els.usageDeleteAll.onclick = () => {
+    if (!confirm(t('usage.deleteAllConfirm'))) return;
+    const current = getCurrent();
+    const sessions = getSessions();
+    usageLog.deleteAllUsage(current && !sessions.includes(current) ? [...sessions, current] : sessions);
+    renderUsage();
+  };
 
   els.openUsage.onclick = () => {
     renderUsage();

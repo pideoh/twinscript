@@ -2175,6 +2175,13 @@ kbd {
 .usage-table .label {
   vertical-align: text-bottom;
 }
+.usage-table .usage-delete {
+  padding-block: 0;
+  vertical-align: middle;
+}
+.usage-delete-all {
+  justify-self: start;
+}
 .usage-table .usage-total > * {
   border-top: var(--borderWidth-default) solid var(--borderColor-default);
   font-weight: var(--base-text-weight-semibold);

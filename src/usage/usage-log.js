@@ -3,14 +3,26 @@
 // calendar day in localStorage (src/usage/usage-stats.js), which outlive the sessions. In the demo
 // mode the made-up usage goes into its session only, which is marked `demo`; the daily totals, the
 // only source of the totals shown, never see it. `usagePartial` marks a session from before usage
-// was counted that was used again afterwards: only the later part is known.
+// was counted that was used again afterwards: only the later part is known. `usageDays` keeps what a
+// session added to each day's totals, so that deleting its usage takes it out of the right days.
+// Deleting usage removes the records in the app only (what Google billed is not affected): a session's
+// record goes and the session is marked `usageDeleted` (listed without figures); usage recorded later
+// starts a new, partial record.
 // Also the prices estimates are made with: the defaults of src/usage/pricing.js with the user's
 // overrides, and the models whose prices the settings offer to change. DOM-free: the storage (a
 // Storage-like object with getItem / setItem) and the clock are passed in.
 
 import { mergePrices, PRICES } from './pricing.js';
 import { addListening, addUsage, emptyUsage } from './usage.js';
-import { addToDaily, DAILY_KEY, emptyDaily, LIVE_MODEL, overridesFromFields, readDaily } from './usage-stats.js';
+import {
+  addToDaily,
+  DAILY_KEY,
+  emptyDaily,
+  LIVE_MODEL,
+  overridesFromFields,
+  readDaily,
+  removeFromDaily,
+} from './usage-stats.js';
 
 // The default prices with `overrides`; overrides that are not valid (edited by hand) are ignored.
 export function pricesWith(overrides) {
@@ -90,11 +102,12 @@ export function createUsageLog({
       return emptyDaily();
     }
   }
-  function addToDailyTotals(usage) {
+  // Writes change(daily) in place of the daily totals.
+  function changeDailyTotals(change) {
     try {
       // Read again each time: another window of the app may have added to them.
       const daily = readDailyTotals();
-      if (!daily.readOnly) storage.setItem(DAILY_KEY, JSON.stringify(addToDaily(daily, usage, now())));
+      if (!daily.readOnly) storage.setItem(DAILY_KEY, JSON.stringify(change(daily)));
     } catch {
       /* private mode or full storage: the session keeps its own record */
     }
@@ -105,6 +118,7 @@ export function createUsageLog({
     if (!sess.usage) {
       if (sess.activeMs > 0 || !isEmpty(sess)) sess.usagePartial = true;
       sess.usage = emptyUsage();
+      delete sess.usageDeleted;
     }
     try {
       sess.usage = addUsage(sess.usage, usage);
@@ -112,8 +126,44 @@ export function createUsageLog({
       /* a record written by a newer version is left as it is */
     }
     if (demo) sess.demo = true;
-    else addToDailyTotals(usage);
+    else {
+      const time = now();
+      try {
+        sess.usageDays = addToDaily({ ...emptyDaily(), days: sess.usageDays ?? {} }, usage, time).days;
+      } catch {
+        /* as above */
+      }
+      changeDailyTotals((daily) => addToDaily(daily, usage, time));
+    }
     markDirty(sess);
+    onRecorded();
+  }
+
+  function forget(sess) {
+    delete sess.usage;
+    delete sess.usagePartial;
+    delete sess.usageDays;
+    sess.usageDeleted = true;
+    markDirty(sess);
+  }
+
+  // Deletes what `sess` used: its record, and its amounts in the daily totals (a demo session's were
+  // never added).
+  function deleteUsage(sess) {
+    if (!sess.demo) {
+      const { usage, usageDays, createdAt, updatedAt } = sess;
+      changeDailyTotals((daily) =>
+        removeFromDaily(daily, { usage, usageDays, from: createdAt, to: updatedAt ?? now() }),
+      );
+    }
+    forget(sess);
+    onRecorded();
+  }
+
+  // Deletes every usage record: the daily totals and the record of each of `sessions`.
+  function deleteAllUsage(sessions) {
+    changeDailyTotals(() => emptyDaily());
+    for (const sess of sessions) if (!sess.usageDeleted) forget(sess);
     onRecorded();
   }
 
@@ -135,5 +185,5 @@ export function createUsageLog({
     }
   }
 
-  return { currentPrices, readDailyTotals, recordUsage, accrueListening };
+  return { currentPrices, readDailyTotals, recordUsage, accrueListening, deleteUsage, deleteAllUsage };
 }

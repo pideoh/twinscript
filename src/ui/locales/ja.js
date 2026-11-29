@@ -469,6 +469,15 @@ export default {
   'usage.demo': 'デモ',
   'usage.partial': '一部のみ記録',
   'usage.noSessions': '保存されたセッションはありません',
+  'usage.col.delete': '削除',
+  'usage.deleteSession': '「{title}」の利用記録を削除',
+  'usage.deleteSessionConfirm':
+    '「{title}」の利用記録を削除しますか? 一覧と合計からその分が消えます。削除されるのはこのアプリ内の記録だけで、Google の請求額は変わりません。',
+  'usage.deleteAll': '利用記録をすべて削除',
+  'usage.deleteAllConfirm':
+    '利用記録をすべて削除しますか? 合計と各セッションの数値が消えます。削除されるのはこのアプリ内の記録だけで、Google の請求額は変わりません。',
+  'usage.deletedSession': 'このセッションの利用記録は削除されています。',
+  'usage.noRecords': '利用記録はありません',
   'usage.unpriced':
     '{models} には価格が設定されていません。利用量は表示しますが、金額には含めていません。設定で価格を追加できます。',
   'usage.note': '金額は、記載の有料プランの価格（{date} 時点）による推定です。無料の API キーでは料金はかかりません。',
