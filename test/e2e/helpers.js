@@ -23,7 +23,7 @@
 export * from './helpers/app.js';
 export * from './helpers/audio-reader.js';
 export * from './helpers/bridge.js';
-export { browserOnly, DESKTOP, desktopOnly } from './helpers/desktop.js';
+export { browserOnly, DESKTOP, desktopOf, desktopOnly } from './helpers/desktop.js';
 export * from './helpers/download.js';
 export * from './helpers/gemini.js';
 export * from './helpers/import.js';

@@ -22,7 +22,11 @@ prints a table per file; `scripts/e2e-coverage.mjs` says how a line is counted.
 `npm run test:e2e:desktop` runs the same browser tests against the desktop app instead of Chrome: it
 first has the `electron` package fetch its binary if it is missing (`install-electron`; otherwise the
 first test files to start would all fetch it at once), sets `E2E_TARGET=desktop` (from `e2e/desktop.env`), and `e2e/helpers/desktop.js` then launches the app
-for each page, with its own temporary profile, the fake microphone and the same mocks. It opens real
+with a temporary profile, the fake microphone and the same mocks. The tests of a file share their apps:
+after a test, its app is brought back to the state of a fresh launch and checked, or closed when that
+is not possible or the test failed (the comment at the top of `desktop.js` lists what is reset);
+`shared-app.e2e.js` checks it. `openApp(…, { fresh: true })` gives one test an app of its own, and
+`E2E_DESKTOP_FRESH=1` every test (`E2E_DESKTOP_DEBUG=1` prints why an app was not reused). It opens real
 windows, so it needs a display; CI runs it on macOS and Windows (`e2e-desktop`, four jobs per system, each
 with a quarter of the files through Node's `--test-shard`, given in `NODE_OPTIONS`:
 `NODE_OPTIONS=--test-shard=1/4 npm run test:e2e:desktop` runs the first quarter locally). The differences are
