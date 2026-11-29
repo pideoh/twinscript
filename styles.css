@@ -1495,6 +1495,77 @@ textarea.ask-input {
   display: none;
 }
 
+/* The line being spoken while the recording plays: a bar at its start (a mark that is not only a
+   colour) and the accent background, at once; the background fades when the mark moves on. The
+   background reaches past the line as a ring of shadow; under it a ring of the page's colour hides
+   the bar's shadow (the accent background is translucent in the dark theme), which shows only at the
+   left, outside the ring. */
+.seg.spoken {
+  background: var(--bgColor-accent-muted);
+  box-shadow:
+    0 0 0 var(--base-size-8) var(--bgColor-accent-muted),
+    0 0 0 var(--base-size-8) var(--bgColor-default),
+    calc(-1 * var(--base-size-4)) 0 0 var(--base-size-8) var(--borderColor-accent-emphasis);
+  transition: none;
+}
+/* A line's time that plays from it: the link look of a cited time, underlined on hover only, since
+   every line of a recorded session has one. */
+.seg .time .time-link {
+  color: var(--fgColor-link);
+  text-decoration: none;
+}
+.seg .time .time-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Player of the recording ---------- */
+/* One row at the bottom of the Transcript tab: play / pause, the time, the seek bar, the speed. When
+   the row is narrow the total length gives way (the seek bar still says it to screen readers). */
+.player {
+  container: player / inline-size;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--base-size-8);
+  padding: var(--base-size-8) var(--base-size-16);
+  border-top: var(--borderWidth-default) solid var(--borderColor-muted);
+}
+.player[hidden] {
+  display: none;
+}
+.player:not(.playing) .icon-pause,
+.player.playing .icon-play {
+  display: none;
+}
+.player-time {
+  flex: none;
+  color: var(--fgColor-muted);
+  font-family: var(--fontStack-monospace);
+  font-size: var(--text-caption-size);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.player-seek {
+  flex: 1 1 auto;
+  min-width: var(--base-size-64);
+  height: var(--control-medium-size);
+  margin: 0;
+}
+.player-seek:disabled {
+  cursor: not-allowed;
+}
+.player-rate {
+  flex: none;
+}
+.player-rate .select {
+  width: auto;
+}
+@container player (max-width: 26rem) {
+  .player-total {
+    display: none;
+  }
+}
+
 /* ---------- Caption zone ---------- */
 /* The sentence being spoken plus the ones just finished. A sentence stays here, in place, while
    its translation completes and while the next sentences are spoken; only then does it move up

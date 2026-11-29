@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canRecord, Recorder } from '../../../../src/speech/recorder.js';
+import { canRecord, Recorder, startRecording } from '../../../../src/speech/recorder.js';
 import { withGlobals } from '../../../support/globals.js';
 
 // A MediaRecorder that records what it was asked and delivers data or stops on request.
@@ -107,5 +107,76 @@ test('stopping a recording that never started, or already stopped, resolves at o
     await rec.stop();
     await rec.stop();
     assert.equal(chunks.length, 1, 'only the first real stop delivered a chunk');
+  });
+});
+
+// A run as the app starts one, a store that keeps the chunks (or fails), and what was said.
+function recordingRun({ failing = false } = {}) {
+  const r = { session: { id: 's1', recordings: [] }, startedAt: 1000, baseMs: 42_000, capture: { stream: {} } };
+  const stored = [];
+  const notices = [];
+  const dirty = [];
+  const deps = {
+    id: 'rec-1',
+    store: {
+      addAudioChunk: (sessionId, recId, blob) => {
+        stored.push({ sessionId, recId, blob });
+        return failing ? Promise.reject(new Error('quota')) : Promise.resolve();
+      },
+    },
+    t: (key) => `text of ${key}`,
+    toast: (message, ms, variant) => notices.push({ message, ms, variant }),
+    markDirty: (sess) => dirty.push(sess),
+  };
+  return { r, stored, notices, dirty, deps };
+}
+
+test("a run's recording is added to its session from where the session's time stands, and its chunks are stored", async () => {
+  const { FakeMediaRecorder, made } = fakeMediaRecorder({ supported: ['audio/webm'], reportedMime: 'audio/webm' });
+  await withGlobals({ MediaRecorder: FakeMediaRecorder }, async () => {
+    const { r, stored, notices, dirty, deps } = recordingRun();
+    startRecording(r, deps);
+    const rec = { id: 'rec-1', startedAt: 1000, elapsedStart: 42_000, durationMs: 0, mime: 'audio/webm' };
+    assert.deepEqual(r.session.recordings, [rec]);
+    assert.equal(r.recording, r.session.recordings[0]);
+    assert.equal(made[0].state, 'recording');
+    assert.equal(made[0].stream, r.capture.stream);
+    assert.deepEqual(dirty, [r.session]);
+    made[0].ondataavailable({ data: { size: 5, id: 'a' } });
+    assert.deepEqual(stored, [{ sessionId: 's1', recId: 'rec-1', blob: { size: 5, id: 'a' } }]);
+    await r.recorder.stop();
+    assert.equal(stored.length, 2, 'the last chunk is stored too');
+    assert.deepEqual(notices, []);
+  });
+});
+
+test('a chunk that cannot be stored is said once per run', async () => {
+  const { FakeMediaRecorder, made } = fakeMediaRecorder();
+  await withGlobals({ MediaRecorder: FakeMediaRecorder }, async () => {
+    const { r, notices, deps } = recordingRun({ failing: true });
+    startRecording(r, deps);
+    made[0].ondataavailable({ data: { size: 5 } });
+    made[0].ondataavailable({ data: { size: 5 } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(notices, [{ message: 'text of toast.recordSaveFailed', ms: 6000, variant: 'warning' }]);
+  });
+});
+
+test('a browser that cannot record says so, and the session gets no recording', async () => {
+  class Refusing {
+    static isTypeSupported() {
+      return false;
+    }
+    constructor() {
+      throw new Error('NotSupportedError');
+    }
+  }
+  await withGlobals({ MediaRecorder: Refusing }, () => {
+    const { r, notices, dirty, deps } = recordingRun();
+    startRecording(r, deps);
+    assert.deepEqual(r.session.recordings, []);
+    assert.equal(r.recording, undefined);
+    assert.deepEqual(dirty, []);
+    assert.deepEqual(notices, [{ message: 'text of toast.recordUnsupported', ms: 6000, variant: 'warning' }]);
   });
 });

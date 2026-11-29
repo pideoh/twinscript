@@ -13,6 +13,8 @@ import {
   mockQuestions,
   mockSpeakers,
   mockSummary,
+  playedPast,
+  playerReady,
   rebuildAnswer,
   seededAnswer,
   seedRecordedSession,
@@ -280,6 +282,20 @@ for (const colorScheme of ['light', 'dark']) {
     await chooseAudioFile(page, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
     await page.waitForSelector('#importError:not([hidden])');
     await assertAccessible(page, 'a file that is not audio');
+    assert.deepEqual(errors, []);
+    await close();
+  });
+
+  test(`the player of a recording, its times on the lines and the line being spoken pass the accessibility checks in the ${colorScheme} theme`, async () => {
+    const { page, errors, close } = await openApp('', {}, undefined, { colorScheme });
+    await seedRecordedSession(page);
+    await playerReady(page);
+    await assertAccessible(page, 'a recorded session with its player, stopped');
+    await page.click('#log .seg >> nth=1 >> .time button');
+    await playedPast(page, 0, 5.2);
+    await assertAccessible(page, 'the recording playing, with a line marked');
+    await page.click('#playerToggle');
+    await assertAccessible(page, 'the recording paused');
     assert.deepEqual(errors, []);
     await close();
   });

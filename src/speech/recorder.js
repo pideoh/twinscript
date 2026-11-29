@@ -28,3 +28,31 @@ export class Recorder {
     });
   }
 }
+
+/**
+ * Starts recording run `r`'s audio (`r.capture.stream`) into its session: a new recording { id,
+ * startedAt, elapsedStart, durationMs: 0, mime } is added to `r.session.recordings` and kept as
+ * `r.recording`, the recorder as `r.recorder`. Each chunk is stored with store.addAudioChunk; a
+ * notice (toast(message, ms, variant), t: i18n) says, once per run, that a chunk could not be stored,
+ * or that this browser cannot record. markDirty(sess) saves the session.
+ */
+export function startRecording(r, { id, store, t, toast, markDirty }) {
+  const warn = (key) => toast(t(key), 6000, 'warning');
+  const sess = r.session;
+  const rec = { id, startedAt: r.startedAt, elapsedStart: r.baseMs, durationMs: 0, mime: '' };
+  try {
+    r.recorder = new Recorder(r.capture.stream, (blob) => {
+      store.addAudioChunk(sess.id, rec.id, blob).catch(() => {
+        if (!r.recordWarned) warn('toast.recordSaveFailed');
+        r.recordWarned = true;
+      });
+    });
+    rec.mime = r.recorder.mime;
+    r.recorder.start();
+    r.recording = rec;
+    sess.recordings.push(rec);
+    markDirty(sess);
+  } catch {
+    warn('toast.recordUnsupported');
+  }
+}

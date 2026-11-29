@@ -1,7 +1,8 @@
 // Browser tests: the three bands of the screen. The header is this session (its name, what is done
 // with it, then the app's usage and settings), the tabs and their panel are its views, the bottom
 // bar is listening (what is listened to, in a popover, the caption window, the status and Start).
-// Each band is the same on every tab; the bar stays on one line at every width.
+// Each band is the same on every tab; the bar stays on one line at every width, and so does the player of
+// a recording, which belongs to the Transcript tab's panel and sits at its bottom, above the bar.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -11,6 +12,7 @@ import {
   mockGemini,
   mockLineTranslation,
   mockSpeakers,
+  playerReady,
   rebuildAnswer,
   saved,
   seedNamedSession,
@@ -198,7 +200,8 @@ const boxes = (page, band) =>
       const r = el.getBoundingClientRect();
       return { id: el.id || el.className, x: r.x, y: r.y, right: r.right, bottom: r.bottom, height: r.height };
     };
-    const parts = [...root.querySelectorAll('button, select, h2, .state-label, .clock, .meter, [role="status"]')]
+    const controls = 'button, select, input, h2, .state-label, .clock, .meter, .player-time, [role="status"]';
+    const parts = [...root.querySelectorAll(controls)]
       .filter((el) => shown(el) && !el.closest('[hidden]') && !el.closest('.visually-hidden'))
       .filter((el) => el.getBoundingClientRect().width > 2)
       .map(box);
@@ -229,14 +232,37 @@ async function assertBandsFit(page, what) {
   assert.ok(band.height <= start.height + 20, `${what}: the bar is one row (${band.height}px)`);
 }
 
+// The player of the recording, when it is shown: one row of all its controls, in the window and apart,
+// with room to seek, directly above the bottom bar.
+async function assertPlayerFits(page, what) {
+  const { band, parts, viewport } = await boxes(page, '#player');
+  const ids = parts.map((p) => p.id);
+  for (const id of ['playerToggle', 'player-time', 'playerSeek', 'playerRate'])
+    assert.ok(ids.includes(id), `${what}: ${id} is shown in the player (${ids})`);
+  const toggle = parts.find((p) => p.id === 'playerToggle');
+  for (const [i, a] of parts.entries()) {
+    assert.ok(a.x >= 0 && a.right <= viewport + 0.5, `${what}: ${a.id} in the player is in the window`);
+    assert.ok(a.y < toggle.bottom && a.bottom > toggle.y, `${what}: ${a.id} is on the row of play`);
+    for (const b of parts.slice(i + 1))
+      assert.ok(!overlaps(a, b), `${what}: ${a.id} and ${b.id} in the player do not overlap`);
+  }
+  const seek = parts.find((p) => p.id === 'playerSeek');
+  assert.ok(seek.right - seek.x >= 48, `${what}: the seek bar has room (${seek.right - seek.x}px)`);
+  assert.ok(band.height <= toggle.height + 20, `${what}: the player is one row (${band.height}px)`);
+  const dock = (await boxes(page, '.dock')).band;
+  assert.ok(Math.abs(band.bottom - dock.y) <= 1, `${what}: the player is directly above the bottom bar`);
+}
+
 for (const uiLang of ['ja', 'en', 'zh-Hans']) {
-  test(`at 360, 390, 900 and 1280 px nothing overlaps or is clipped, the bar is one row and Start is visible (${uiLang})`, async () => {
+  test(`at 360, 390, 900 and 1280 px nothing overlaps or is clipped, the bar and the player are one row each and Start is visible (${uiLang})`, async () => {
     const { page, errors, close } = await openApp('', { apiKey: 'test-key', uiLang });
     await everyAction(page);
+    await playerReady(page);
     for (const width of [1280, 900, 390, 360]) {
       await page.setViewportSize({ width, height: width < 400 ? 740 : 800 });
       await page.waitForTimeout(300); // the sidebar slides into its drawer
       await assertBandsFit(page, `${width}px`);
+      await assertPlayerFits(page, `${width}px`);
     }
     await page.setViewportSize({ width: 1280, height: 800 });
     const header = await boxes(page, 'header.bar');
