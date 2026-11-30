@@ -79,14 +79,17 @@ export function applyRestored(sess, kept, now) {
  * be matched to an earlier one, with the safeguards speaker labels use between parts: a new speaker
  * takes an earlier one's name only when at least MIN_CLIP_SHARE of its speaking time within earlier
  * lines that had a speaker falls in that speaker's lines, over at least MIN_OVERLAP_WORDS words, and
- * no other new speaker matches the same one. Otherwise its name stays empty (the default).
+ * no other new speaker matches the same one. Otherwise its name stays empty (the default). A speaker
+ * added by hand is not carried over: its name goes to no new speaker.
  *   before: { segments, speakerLabels } of the earlier transcript (segments with `elapsed`, `speaker`);
  *   speakers: [{ id, name }] of the new transcript; words: [{ startMs, endMs, speaker }] in audio
  *   time with the new ids; recordings: [{ elapsedStart, durationMs }] as transcribeRecording gives.
  * Returns the new speakers with names.
  */
 export function keepNames(before, { speakers, words, recordings }) {
-  const named = new Map((before.speakerLabels?.speakers ?? []).filter((s) => s.name).map((s) => [s.id, s.name]));
+  const named = new Map(
+    (before.speakerLabels?.speakers ?? []).filter((s) => s.name && !s.byHand).map((s) => [s.id, s.name]),
+  );
   if (!named.size) return speakers;
   // The earlier lines in audio time, with their speakers; each runs to the next one (speakers.js).
   const spans = segmentSpans(before.segments, recordingTimeline(recordings))

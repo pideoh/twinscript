@@ -139,6 +139,28 @@ test('names carry over to the new speakers that match the earlier ones', () => {
   ]);
 });
 
+test('a speaker added by hand is not carried over to the rebuilt transcript', () => {
+  const words = [
+    ...wordsOf('s1', 0, 5000),
+    ...wordsOf('s2', 5000, 10_000),
+    ...wordsOf('s1', 10_000, 15_000),
+    ...wordsOf('s2', 15_000, 20_000),
+  ];
+  const byHand = {
+    ...earlier,
+    speakerLabels: {
+      speakers: [
+        { id: 'a', name: 'Aiko' },
+        { id: 'b', name: 'Ben', byHand: true },
+      ],
+    },
+  };
+  assert.deepEqual(keepNames(byHand, { speakers: two, words, recordings }), [
+    { id: 's1', name: 'Aiko' },
+    { id: 's2', name: '' },
+  ]);
+});
+
 test('a new speaker heard about as much in both earlier speakers lines gets no name', () => {
   const words = [...wordsOf('s1', 0, 10_000), ...wordsOf('s2', 10_000, 15_000)];
   assert.deepEqual(keepNames(earlier, { speakers: two, words, recordings }), [
