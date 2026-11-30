@@ -131,7 +131,7 @@ export default {
   'speakers.consent':
     '話者を聞き分けるため、このセッションの録音を Google（Gemini API）にアップロードして解析します。アップロードしたファイルは、解析が終わるとすぐに削除します。続けますか？',
   'speakers.replaceConfirm':
-    '話者をもう一度識別しますか？このセッションの現在の話者、名前、手で直した内容は置き換えられます。',
+    '話者をもう一度識別しますか？このセッションの現在の話者、名前、手で直した内容は置き換えられます。追加した話者に割り当てた行は、その話者のままです。',
   'speakers.preparing': '音声を準備しています…',
   'speakers.uploading': 'パート {part}/{parts} をアップロードしています…',
   'speakers.analyzing': 'パート {part}/{parts} を解析しています…',
@@ -140,6 +140,19 @@ export default {
     '話者を識別しました（{count}人）。一部を確実に対応付けられなかったので、各行を確認してください。',
   'speakers.cancelled': '話者の識別を中止しました。',
   'speakers.madeAt': '{date} に録音から識別しました。',
+  'speakers.add': '話者を追加…',
+  'speakers.newName': '追加する話者の名前',
+  'speakers.mixed': '複数の話者（変更しない）',
+  'speakers.rangeStart': 'ここから範囲を選ぶ',
+  'speakers.rangePrompt': '範囲の最後の行を選んでください。その行の話者を押します。',
+  'speakers.rangeChosen': '選んだ行: {count}',
+  'speakers.rangeCancel': 'キャンセル',
+  'speakers.rangeSpeaker': '選んだ行の話者',
+  'speakers.rangeText': '{count} 行（{from} から {to} まで）',
+  'speakers.mergeHelp': '統合すると、その話者のすべての行がもう一方の話者に移ります。',
+  'speakers.mergeLabel': '{name} を別の話者に統合',
+  'speakers.mergeKeep': '統合しない',
+  'speakers.mergeInto': '{name} に統合',
   'import.button': '音声ファイルを読み込む',
   'import.whileListening': '聞き取り中は音声ファイルを読み込めません',
   'import.title': '音声ファイルからセッションを作る',
@@ -182,7 +195,7 @@ export default {
   'rebuild.wording': '行は録音から作り直されます。言い回し、行の数、時刻は聞き取り時の文字起こしと変わります。',
   'rebuild.translations': 'すべての行をもう一度翻訳します。',
   'rebuild.speakers':
-    '話者をもう一度識別します。付けた名前は、話者を確実に対応付けられるときだけ引き継ぎ、それ以外は既定の名前になります。',
+    '話者をもう一度識別します。付けた名前は、話者を確実に対応付けられるときだけ引き継ぎ、それ以外は既定の名前になります。追加した話者は引き継がれません。',
   'rebuild.keep': '聞き取り時の文字起こしは翻訳と話者ごと保存され、元に戻せます。',
   'rebuild.keepImported': 'いまの文字起こしは翻訳と話者ごと保存され、元に戻せます。',
   'rebuild.replace':

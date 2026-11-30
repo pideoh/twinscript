@@ -69,8 +69,17 @@ they first speak. Only sessions with a recording can be labeled.
   has been analyzed, also when the analysis fails or is cancelled (a file whose upload was interrupted is removed by
   Google on its own after two days). The app explains this and asks once before the first use.
 - Progress is shown per step (preparing the audio, uploading, analyzing part 1 of n) and it can be cancelled.
-- "Speakers" opens the names: a name applies to every line of that speaker in the session. Activating the name on a
-  line opens the same editor, where that line's speaker can be corrected (or set to none).
+- "Speakers" opens the names: a name applies to every line of that speaker in the session. A speaker can also be
+  merged into another there: all its lines move to that speaker. Activating the name on a line opens the same editor,
+  where that line's speaker can be corrected (or set to none).
+- The line's choices end with "Add a speaker…", which asks for a name and gives the line to the new speaker. A speaker
+  added this way is listed, renamed, summarized and downloaded like the others, and can be chosen for other lines.
+- "Choose a range from here" changes many lines at once: a bar above the transcript asks for the last line of the
+  range, which is chosen by activating its speaker (before or after the first one). The lines between are marked and
+  the same choices open for all of them. Escape or the bar's Cancel ends the choice.
+- A speaker left with no lines is removed from the list.
+- A session that has not been labeled, or has no recording, can get speakers by hand too: "Speakers" then shows the
+  speaker space on each line, where the first speaker is added.
 - Summaries made afterwards name who said, decided or will do what; a summary made before the labels is marked
   outdated. Downloads carry the speaker: before the text in `.txt` and `.srt`, in a column of its own in `.md` and
   `.csv`.
@@ -82,7 +91,8 @@ they first speak. Only sessions with a recording can be labeled.
   answer is then used as far as it goes, and the rest of the recording is sent again from there. A part that comes
   back with no speakers at all is asked once more with a different cut; if it still has none, its words are kept
   without a speaker. At most three such requests are made in a row before a part is taken as it came.
-- Labeling again replaces the labels, names and corrections, after asking.
+- Labeling again replaces the labels, names and corrections, after asking. Lines given to a speaker you added keep
+  that speaker.
 
 ## Rebuilding the transcript from the recording
 
@@ -109,7 +119,7 @@ lines with their times and their speakers, each translated again into the sessio
 - The new lines replace the old ones all at once, when they and their translations are ready. A line whose translation
   failed shows its error, as while listening.
 - Speaker names you gave are kept for a speaker who can be matched with certainty to one of the earlier lines'
-  speakers; otherwise the default name is shown.
+  speakers; otherwise the default name is shown. Speakers you added are not carried over; the confirmation says so.
 - The transcript made while listening (or, for an imported audio file, the one made on import) is kept, with its
   translations and speakers. "Restore the original transcript" puts it back and drops the rebuilt one. Rebuilding a
   rebuilt transcript keeps the original one and replaces only the rebuilt one.
