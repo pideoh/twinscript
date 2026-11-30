@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.22.0](https://github.com/pideoh/twinscript/compare/v0.21.0...v0.22.0) (2026-11-29)
+
+
+### Features
+
+* delete usage records, for one session or all of them ([#237](https://github.com/pideoh/twinscript/issues/237)) ([7cc96f7](https://github.com/pideoh/twinscript/commit/7cc96f73a50b93f6217b43bb322d79f4ee3c658b))
+* make the tab's own action the one green button on the Summary and Questions tabs ([#240](https://github.com/pideoh/twinscript/issues/240)) ([e2b5b97](https://github.com/pideoh/twinscript/commit/e2b5b9738d138b9a2f85994ee9db1d9e239a2eb0))
+
+
+### Bug Fixes
+
+* summarize and question long meetings whole, and say when an answer was cut short ([#238](https://github.com/pideoh/twinscript/issues/238)) ([c5f5e05](https://github.com/pideoh/twinscript/commit/c5f5e0580278e3c73976f07a795547b2c7c5eb41))
+
 ## [0.21.0](https://github.com/pideoh/twinscript/compare/v0.20.0...v0.21.0) (2026-11-29)
 
 
