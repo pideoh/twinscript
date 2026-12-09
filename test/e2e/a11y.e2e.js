@@ -191,9 +191,23 @@ for (const colorScheme of ['light', 'dark']) {
     await page.click('#log .seg >> nth=0 >> .speaker');
     await page.selectOption('#speakerLineSelect', '');
     await assertAccessible(page, 'speaker editor, opened from a line');
+    await page.selectOption('#speakerLineSelect', '+add');
+    await assertAccessible(page, 'speaker editor, adding a speaker');
+    await page.selectOption('#speakerLineSelect', '');
     await page.click('#speakerSave');
     await page.waitForSelector('#log .seg .speaker.none');
     await assertAccessible(page, 'transcript with speaker labels');
+    // A range: the bar, the lines marked, and the editor for them.
+    await page.click('#log .seg >> nth=1 >> .speaker');
+    await page.click('#speakerRangeStart');
+    await page.hover('#log .seg >> nth=3 >> .speaker');
+    await page.waitForSelector('#speakerRange:not([hidden])');
+    await assertAccessible(page, 'choosing a range of lines');
+    await page.click('#log .seg >> nth=3 >> .speaker');
+    await page.waitForSelector('#speakerDialog[open]');
+    await assertAccessible(page, 'speaker editor, opened for a range');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#speakerRange', { state: 'hidden' });
     await page.click('#editSpeakers');
     await page.waitForSelector('#speakerDialog[open]');
     await assertAccessible(page, 'speaker editor');
