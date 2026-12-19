@@ -1460,6 +1460,31 @@ textarea.ask-input {
     visibility: visible;
   }
 }
+/* While a speaker is being given to lines (the first one added, or a range), every slot shows. */
+.show-slots .seg .speaker.none .octicon {
+  visibility: visible;
+}
+/* The lines of a range being chosen, in the accent color, widened to the sides only so that adjacent
+   lines read as one block. */
+.seg.in-range {
+  border-radius: 0;
+  background: var(--bgColor-accent-muted);
+  box-shadow:
+    var(--base-size-8) 0 0 var(--bgColor-accent-muted),
+    calc(-1 * var(--base-size-8)) 0 0 var(--bgColor-accent-muted);
+  transition: none;
+}
+/* The bar that asks for the last line of a range: above the transcript, never over it. */
+.speaker-range {
+  flex: none;
+  grid-template-columns: var(--base-size-16) minmax(0, 1fr) auto;
+  align-items: center;
+  margin: var(--base-size-8) var(--base-size-16) 0;
+  padding-block: var(--base-size-4);
+}
+.speaker-range::before {
+  margin-top: 0;
+}
 /* Narrow: the time and the speaker share the first row, the text runs below. */
 .has-speakers .seg {
   grid-template-columns: auto minmax(0, 1fr);
@@ -1936,6 +1961,19 @@ body.running #log .seg .tgt {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.speaker-range-start {
+  justify-self: start;
+}
+.speaker-range-start[hidden],
+.speaker-names[hidden] {
+  display: none;
+}
+/* A speaker's name, and beside it the speaker to merge it into. */
+.speaker-name-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--base-size-8);
 }
 
 /* Groups of related settings: a heading over the controls, separated by a rule. */

@@ -66,6 +66,11 @@
       </div>
 
       <div id="transcriptPanel" class="tab-panel" role="tabpanel" aria-labelledby="tabTranscript" tabindex="0" data-view="transcript">
+        <!-- Choosing a range of lines to give a speaker (src/ui/speaker-panel.js). -->
+        <div id="speakerRange" class="banner speaker-range" data-variant="info" hidden>
+          <span id="speakerRangeText" role="status"></span>
+          <button id="speakerRangeCancel" type="button" class="btn btn-small" data-i18n="speakers.rangeCancel">Cancel</button>
+        </div>
         <div class="log-wrap">
           <div id="log" aria-live="polite">
             <div id="empty" class="empty">
@@ -218,14 +223,20 @@
       </header>
       <div class="dialog-body">
         <div id="speakerLine" class="form-control" hidden>
-          <label class="form-label" for="speakerLineSelect" data-i18n="speakers.lineSpeaker">Speaker of this line</label>
+          <label id="speakerLineLabel" class="form-label" for="speakerLineSelect" data-i18n="speakers.lineSpeaker">Speaker of this line</label>
           <p id="speakerLineText" class="caption speaker-line-text"></p>
           <span class="select-wrap"><select id="speakerLineSelect" class="select" aria-describedby="speakerLineText"></select></span>
+          <label id="speakerNew" class="form-control" hidden>
+            <span class="form-label" data-i18n="speakers.newName">Name of the new speaker</span>
+            <input id="speakerNewName" class="text-input" type="text" autocomplete="off" required>
+          </label>
+          <button type="button" id="speakerRangeStart" class="btn speaker-range-start" data-i18n="speakers.rangeStart">Choose a range from here</button>
         </div>
-        <fieldset class="speaker-names">
+        <fieldset id="speakerNamesGroup" class="speaker-names">
           <legend class="form-label" data-i18n="speakers.names">Names</legend>
           <div id="speakerNames" class="speaker-name-list"></div>
           <small class="caption" data-i18n="speakers.namesHelp">A name applies to every line of this speaker in this session. Leave it empty to use the default.</small>
+          <small id="speakerMergeHelp" class="caption" data-i18n="speakers.mergeHelp" hidden>Merging moves every line of a speaker to the other one.</small>
         </fieldset>
         <p id="speakerUncertain" class="banner" data-variant="warning" data-i18n="speakers.uncertain" hidden>Some parts of the recording could not be matched with certainty. Check the speakers of the lines.</p>
         <p id="speakerNote" class="caption"></p>
@@ -248,7 +259,7 @@
         <ul class="rebuild-changes">
           <li data-i18n="rebuild.wording">The lines are made again from the recording: their wording, their number and their times will differ from the transcript made while listening.</li>
           <li data-i18n="rebuild.translations">Every line is translated again.</li>
-          <li data-i18n="rebuild.speakers">Speakers are labeled again. Names you gave are kept where the speaker can be matched with certainty; otherwise the default name is shown.</li>
+          <li data-i18n="rebuild.speakers">Speakers are labeled again. Names you gave are kept where the speaker can be matched with certainty; otherwise the default name is shown. Speakers you added are not carried over.</li>
           <li id="rebuildKeep" data-i18n="rebuild.keep">The transcript made while listening is kept, with its translations and speakers, and can be restored.</li>
           <li id="rebuildReplace" data-i18n="rebuild.replace" hidden>The transcript made while listening stays kept and can be restored; the transcript rebuilt earlier is replaced.</li>
           <li data-i18n="rebuild.stale">Summaries and answers made earlier are marked as made from an earlier transcript.</li>

@@ -134,7 +134,7 @@ export default {
   'speakers.consent':
     'To tell the speakers apart, the recording of this session is uploaded to Google (Gemini API) and analyzed there. Each upload is deleted as soon as it has been analyzed. Continue?',
   'speakers.replaceConfirm':
-    'Label the speakers again? The current speakers, names and corrections of this session are replaced.',
+    'Label the speakers again? The current speakers, names and corrections of this session are replaced. Lines given to a speaker you added keep that speaker.',
   'speakers.preparing': 'Preparing the audio…',
   'speakers.uploading': 'Uploading part {part} of {parts}…',
   'speakers.analyzing': 'Analyzing part {part} of {parts}…',
@@ -142,6 +142,19 @@ export default {
   'speakers.doneUncertain': 'Speakers labeled: {count}. Parts could not be matched with certainty; check the lines.',
   'speakers.cancelled': 'Speaker labeling was cancelled.',
   'speakers.madeAt': 'Labeled from the recording on {date}.',
+  'speakers.add': 'Add a speaker…',
+  'speakers.newName': 'Name of the new speaker',
+  'speakers.mixed': 'Several speakers (unchanged)',
+  'speakers.rangeStart': 'Choose a range from here',
+  'speakers.rangePrompt': 'Choose the last line of the range: press its speaker.',
+  'speakers.rangeChosen': 'Lines chosen: {count}.',
+  'speakers.rangeCancel': 'Cancel',
+  'speakers.rangeSpeaker': 'Speaker of the chosen lines',
+  'speakers.rangeText': '{count} lines, from {from} to {to}',
+  'speakers.mergeHelp': 'Merging moves every line of a speaker to the other one.',
+  'speakers.mergeLabel': 'Merge {name} into another speaker',
+  'speakers.mergeKeep': 'Do not merge',
+  'speakers.mergeInto': 'Merge into {name}',
   'import.button': 'Import audio file',
   'import.whileListening': 'Stop listening to import an audio file',
   'import.title': 'Make a session from an audio file',
@@ -188,7 +201,7 @@ export default {
     'The lines are made again from the recording: their wording, their number and their times will differ from the transcript made while listening.',
   'rebuild.translations': 'Every line is translated again.',
   'rebuild.speakers':
-    'Speakers are labeled again. Names you gave are kept where the speaker can be matched with certainty; otherwise the default name is shown.',
+    'Speakers are labeled again. Names you gave are kept where the speaker can be matched with certainty; otherwise the default name is shown. Speakers you added are not carried over.',
   'rebuild.keep':
     'The transcript made while listening is kept, with its translations and speakers, and can be restored.',
   'rebuild.keepImported':
