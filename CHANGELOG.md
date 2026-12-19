@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/pideoh/twinscript/compare/v0.22.0...v0.23.0) (2026-12-19)
+
+
+### Features
+
+* add a speaker by hand, change a range of lines, and merge speakers ([#243](https://github.com/pideoh/twinscript/issues/243)) ([553d7e3](https://github.com/pideoh/twinscript/commit/553d7e3ee41134b8e4f69bb5c15393594a4a13f2))
+
 ## [0.22.0](https://github.com/pideoh/twinscript/compare/v0.21.0...v0.22.0) (2026-11-29)
 
 
