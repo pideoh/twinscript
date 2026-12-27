@@ -3,7 +3,6 @@
 // imported or rebuilt recording. Every Gemini endpoint is mocked; a translation request fails the test.
 
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import {
   chooseAudioFile,
@@ -90,7 +89,8 @@ test('without translation the transcript is in the language spoken, in one colum
   assert.ok(await page.isHidden('#exportContentField'));
   await page.selectOption('#exportFormat', 'csv');
   const file = await download(page, () => page.click('#exportTranscript'));
-  const text = await readFile(await file.path(), 'utf8');
+  let text = '';
+  for await (const chunk of await file.createReadStream()) text += chunk;
   assert.match(text, /time,source\r\n/);
   assert.deepEqual(errors, []);
   await close();
