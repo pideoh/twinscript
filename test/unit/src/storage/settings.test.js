@@ -232,3 +232,14 @@ test('reading aloud can be chosen for two languages written differently, and alw
   assert.equal(canReadAloud({ ...two, langA: 'es-ES', langB: 'fr-FR' }), false);
   assert.equal(canReadAloud({ ...two, langA: 'es-ES', langB: 'fr-FR', langC: 'ja-JP' }), true);
 });
+
+test('no second language (not translated) is kept, without a third one or a choice that names either', () => {
+  const settings = normalizeSettings({ ...DEFAULTS, langB: '', langC: 'ko-KR', otherInto: 'B' });
+  assert.deepEqual(
+    [settings.langA, settings.langB, settings.langC, settings.otherInto],
+    [DEFAULTS.langA, '', '', 'all'],
+  );
+  assert.deepEqual(selectedLangs(settings), [DEFAULTS.langA]);
+  assert.equal(canReadAloud(settings), false, 'there is no translation to read');
+  assert.ok(!readAloudChoices(settings).some((c) => c.value === 'both'));
+});

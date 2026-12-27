@@ -50,13 +50,14 @@ export function langTag(code, selected) {
 
 // A choice stored as a place ('A', 'B' or 'C') means the language in that place, so it moves with
 // that language when the languages change places: `was` and `now` are { A, B, C } before and after
-// ('' for no third language). A choice of the third language when none is left becomes `whenGone`.
+// ('' for no such language). A choice of the second or third language when none is left there becomes
+// `whenGone`.
 // Any other choice ('all', 'off', 'both') is kept.
 export function followPlace(choice, was, now, whenGone) {
   const places = ['A', 'B', 'C'];
   const moved =
     places.includes(choice) && was[choice] ? (places.find((p) => now[p] === was[choice]) ?? choice) : choice;
-  return moved === 'C' && !now.C ? whenGone : moved;
+  return places.includes(moved) && !now[moved] ? whenGone : moved;
 }
 
 // What the language selects show after one of the first two (`side`, 'A' or 'B') was changed:
@@ -64,11 +65,13 @@ export function followPlace(choice, was, now, whenGone) {
 // languages saved before the change. The two never stay equal: the other one takes the language
 // the changed one had (a swap), or else the first language offered that differs. The third language
 // never equals the first two: it takes the language the changed one had, or is turned off when that
-// is in use too.
+// is in use too. The second one can be '' (do not translate): there is no third one then, and the
+// first is never emptied by a swap.
 export function followLangChange(side, picked, stored) {
   const other = side === 'A' ? 'B' : 'A';
   const now = { ...picked };
-  if (now[side] === now[other]) now[other] = stored[side];
+  if (!now.B) return { ...now, C: '' };
+  if (now[side] === now[other] && stored[side]) now[other] = stored[side];
   if (now[side] === now[other]) now[other] = LANGS.find((l) => l.code !== now[side]).code;
   if (now.C && (now.C === now.A || now.C === now.B)) {
     const previous = stored[side];
@@ -89,4 +92,14 @@ export function followThirdLangChange(picked, stored) {
     now[side] = previous && !inUse().includes(previous) ? previous : LANGS.find((l) => !inUse().includes(l.code)).code;
   }
   return now;
+}
+
+// The languages to select for a session that is opened, as { A, B, C } ('' for none): its own, or
+// those selected now (`settings`) when its first two are not two languages the app offers. B is ''
+// in a session that is not translated, which has no third language either.
+export function sessionLangs({ langA, langB, langC }, settings) {
+  const offered = (code) => LANGS.some((l) => l.code === code);
+  const fits = offered(langA) && (langB === '' || (offered(langB) && langB !== langA));
+  const [A, B] = fits ? [langA, langB] : [settings.langA, settings.langB];
+  return { A, B, C: B && offered(langC) && langC !== A && langC !== B ? langC : '' };
 }

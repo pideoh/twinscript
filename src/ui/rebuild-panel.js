@@ -127,6 +127,14 @@ export function createRebuildPanel({
       el.dataset.i18n = sess.imported ? `${key}Imported` : key;
       el.textContent = t(el.dataset.i18n);
     }
+    // Without a second language the lines are not translated, and that costs nothing.
+    for (const [el, key] of [
+      [els.rebuildTranslations, 'rebuild.translations'],
+      [els.rebuildCost, 'rebuild.cost'],
+    ]) {
+      el.dataset.i18n = sess.langB ? key : `${key}Only`;
+      el.textContent = t(el.dataset.i18n);
+    }
     asked = sess;
     els.rebuildDialog.showModal();
   };

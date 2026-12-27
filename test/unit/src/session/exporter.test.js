@@ -4,6 +4,7 @@ import {
   buildTranscript,
   DEFAULT_LABELS,
   formatElapsed,
+  isTranscriptOnly,
   recordingFileName,
   safeFileName,
   serializeSession,
@@ -366,4 +367,23 @@ test('a recording from an imported file is saved with the extension of its own t
   assert.equal(recordingFileName('Call', 1, 'audio/x-flac'), 'Call-1.flac');
   assert.equal(recordingFileName('Call', 1, 'audio/ogg'), 'Call-1.ogg');
   assert.equal(recordingFileName('Call', 1, 'video/webm'), 'Call-1.webm');
+});
+
+test('a session that is not translated is saved without a translation in every format, whatever content was chosen', () => {
+  const only = { ...session, langB: '', segments: session.segments.map((s) => ({ ...s, tgt: '' })) };
+  assert.ok(isTranscriptOnly(only));
+  for (const content of ['both', 'src', 'tgt']) {
+    const file = (format) => buildTranscript(only, { format, content, langLabel, labels }).text;
+    assert.match(file('txt'), /言語: 日本語　長さ/);
+    assert.match(file('txt'), /\[00:00:03\] こんにちは。\n\[00:01:05\]/);
+    assert.match(file('md'), /\n\| 時間 \| 原文 \|\n/);
+    assert.match(file('csv'), /^\uFEFFtime,source\r\n/);
+    assert.match(file('srt'), /\nこんにちは。\n/);
+  }
+});
+
+test('lines translated before translation was switched off keep their translation in the file', () => {
+  const mixed = { ...session, langB: '' };
+  assert.equal(isTranscriptOnly(mixed), false);
+  assert.match(buildTranscript(mixed, { langLabel, labels }).text, /→ Hello\./);
 });

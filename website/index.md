@@ -46,6 +46,7 @@ features:
 **It is for**
 
 - Meetings in two languages, or three: Twinscript detects which one is being spoken, writes it down and shows the translation beside it.
+- Meetings in one language, without translation: the transcript, the summary and the questions.
 - A meeting in the room, with the microphone, or the other participants in Zoom, Teams or Meet, with the audio playing on the computer.
 
 **You need**

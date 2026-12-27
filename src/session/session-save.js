@@ -20,6 +20,8 @@
 //   summary?: { overview, keyPoints, decisions, actionItems: [{ task, owner, due }], truncated,
 //               generatedAt, model, segmentCount } (the one summary an earlier version kept),
 //   questions: [{ id, question, answer, model, createdAt, truncated, cutShort }] (oldest first) }
+// langB is '' in a session that is not translated: its segments have no translation (tgt ''), except
+// lines recorded before translation was switched off.
 // With a third language (langC), a segment also has `lang`, the code of the language it was
 // spoken in ('other' for none of the three), and `tgts: [{ lang, text }]`, one translation per
 // target language; `tgt` then holds those translations joined by line breaks, so everything that

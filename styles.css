@@ -1708,6 +1708,35 @@ textarea.ask-input {
   }
 }
 
+/* Without translation the sentence itself is what is read, at the size of a translation. */
+.now.transcript-only .seg .src {
+  font-size: 1.3em;
+  font-weight: var(--base-text-weight-semibold);
+  min-height: 1.4em;
+}
+@media (max-width: 819px) {
+  .now.transcript-only .seg .src {
+    font-size: 1.15em;
+  }
+}
+
+/* A session that is not translated: one column, the source as wide as the row. */
+#log.transcript-only .seg .src {
+  font-size: 1em;
+}
+.now.transcript-only .seg .tgt,
+#log.transcript-only .seg .tgt {
+  display: none;
+}
+@media (min-width: 820px) {
+  #log.transcript-only .seg {
+    grid-template-columns: auto 1fr;
+  }
+  #log.transcript-only.has-speakers .seg {
+    grid-template-columns: auto auto 1fr;
+  }
+}
+
 /* While listening, the transcript above recedes so the caption zone stands out. */
 body.running #log .seg {
   padding-block: var(--base-size-6);
@@ -1921,6 +1950,10 @@ body.running #log .seg .tgt {
 }
 .form-control .select-wrap {
   display: flex;
+}
+.select-wrap[hidden],
+.form-control .select-wrap[hidden] {
+  display: none;
 }
 .caption {
   color: var(--fgColor-muted);

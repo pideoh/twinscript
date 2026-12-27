@@ -103,7 +103,7 @@ export function createImportPanel({
   }
 
   // ---------- the languages of the import ----------
-  // { A, B, C } as the selects show them ('' for no third language).
+  // { A, B, C } as the selects show them (B '' to not translate, C '' for no third language).
   let shown = { A: '', B: '', C: '' };
   const picked = () => ({ A: els.importLangA.value, B: els.importLangB.value, C: els.importLangC.value });
   function showLangs(langs) {
@@ -111,17 +111,30 @@ export function createImportPanel({
     els.importLangA.value = langs.A;
     els.importLangB.value = langs.B;
     els.importLangC.value = langs.C;
+    // Without translation: no swap, no third language, and what the import does and costs says so.
+    const only = !langs.B;
+    els.importSwap.disabled = only;
+    els.importLangC.parentElement.hidden = only;
+    for (const [el, key] of [
+      [els.importTranscript, 'import.transcript'],
+      [els.importCost, 'import.cost'],
+    ]) {
+      el.dataset.i18n = only ? `${key}Only` : key;
+      el.textContent = t(el.dataset.i18n);
+    }
   }
   // Filled each time the dialog opens, so that the names are in the display language of the moment.
   function fillLangs() {
     for (const sel of [els.importLangA, els.importLangB, els.importLangC]) {
       sel.replaceChildren(...LANGS.map((l) => new Option(langLabel(l.code), l.code)));
     }
+    els.importLangB.prepend(new Option(t('header.langB.none'), ''));
     els.importLangC.prepend(new Option(t('header.langC.none'), ''));
     showLangs({ A: settings.langA, B: settings.langB, C: settings.langC || '' });
   }
   function holdLangs(held) {
-    for (const el of [els.importLangA, els.importLangB, els.importLangC, els.importSwap]) el.disabled = held;
+    for (const el of [els.importLangA, els.importLangB, els.importLangC]) el.disabled = held;
+    els.importSwap.disabled = held || !shown.B;
   }
   els.importLangA.onchange = () => showLangs(followLangChange('A', picked(), shown));
   els.importLangB.onchange = () => showLangs(followLangChange('B', picked(), shown));

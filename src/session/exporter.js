@@ -19,6 +19,10 @@ function srtTime(ms) {
   return `${formatElapsed(ms).replace(/^(\d+)/, (h) => pad(h))},${pad(Math.floor(ms % 1000), 3)}`;
 }
 
+// Whether a session is a transcript alone: it is not translated (no second language) and none of its
+// lines has a translation from before that was chosen.
+export const isTranscriptOnly = (session) => !session.langB && !session.segments.some((seg) => seg.tgt);
+
 // Words used in the header and the Markdown table; the app passes them in the UI language.
 // CSV column ids are machine-readable and stay English.
 export const DEFAULT_LABELS = {
@@ -41,6 +45,8 @@ export const DEFAULT_LABELS = {
 // `speaker` is the name of who said a segment (speaker labels). When any row has one, each format
 // carries it: txt and srt put "Name: " before the text, md and csv get a speaker column after the
 // time. Without names the files are exactly as before speakers existed.
+// A session that is a transcript alone (isTranscriptOnly) has no translation column in any file,
+// whatever `content` says, and its header names one language.
 // options: { format: 'txt' | 'md' | 'csv' | 'srt', content: 'both' | 'src' | 'tgt', langLabel(code), labels,
 //   summary: { markdown, title, truncated } }
 // The summary (Markdown; `title` is the name of its template), when given, opens txt and md files,
@@ -49,8 +55,9 @@ export const DEFAULT_LABELS = {
 // Returns { text, ext, mime }.
 export function buildTranscript(
   session,
-  { format = 'txt', content = 'both', langLabel = (c) => c, labels, summary } = {},
+  { format = 'txt', content: chosen = 'both', langLabel = (c) => c, labels, summary } = {},
 ) {
+  const content = isTranscriptOnly(session) ? 'src' : chosen;
   const L = { ...DEFAULT_LABELS, ...labels };
   const rows = session.segments
     .map((seg) => ({
@@ -66,7 +73,7 @@ export function buildTranscript(
   const title = session.title || L.title;
   const meta = [
     `${L.date}: ${formatDateTime(session.createdAt)}`,
-    `${L.languages}: ${langLabel(session.langA)} ⇄ ${langLabel(session.langB)}`,
+    `${L.languages}: ${[session.langA, session.langB].filter(Boolean).map(langLabel).join(' ⇄ ')}`,
     `${L.duration}: ${formatElapsed(session.activeMs || rows.at(-1)?.time || 0)}`,
   ];
   const summaryText = summary?.markdown?.trim() ?? '';

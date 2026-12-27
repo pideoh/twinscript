@@ -457,3 +457,8 @@ test("a session's translator is given its languages by name and the language for
   assert.deepEqual(two.langs, { langA: 'Japanese', langB: 'English', otherInto: 'Japanese' });
   assert.equal(two.langC, undefined);
 });
+
+test('one language needs no translator', () => {
+  const langs = [{ code: 'ja-JP', name: 'Japanese' }];
+  assert.equal(translatorFor({ apiKey: 'KEY', model: 'm-1', langs, otherInto: 'all' }), null);
+});

@@ -256,3 +256,11 @@ test('the setting for speech in none of the languages keeps meaning its language
   assert.equal(importLanguages({ A: 'ja-JP', B: 'en-US', C: '' }, listeningThree, 'C').otherInto, 'all');
   assert.equal(importLanguages(listeningThree, listeningThree, 'all').otherInto, 'all');
 });
+
+test('a file imported without translation is transcribed in its one language', () => {
+  const { codes, langs, otherInto } = importLanguages({ A: 'ja-JP', B: '', C: '' }, LISTENING, 'B');
+  assert.deepEqual(langs, [JA]);
+  assert.equal(otherInto, 'all');
+  const sess = importedSession(RESULT, { ...OPTIONS, langs: codes });
+  assert.deepEqual([sess.langA, sess.langB, 'langC' in sess], ['ja-JP', '', false]);
+});

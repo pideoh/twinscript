@@ -13,7 +13,7 @@ export const SETTINGS_KEY = 'rt-settings';
 
 export const DEFAULTS = {
   langA: 'ja-JP',
-  langB: 'en-US',
+  langB: 'en-US', // '' to not translate: a transcript in the language spoken, and no third language
   langC: '', // an optional third language: every sentence is then translated into the other two
   source: 'mic',
   uiLang: 'auto',
@@ -74,23 +74,27 @@ export function saveSettings(storage, settings) {
 
 // Drops stored choices that no longer fit, in place: a first or second language the app does not
 // offer goes back to the default for its side (the second takes the other default when the two would
-// be the same), a third language the app does not offer or
-// that equals one of the first two is turned off, and a choice for other languages that is unknown,
-// or names the third language when there is none, goes back to all of them. Returns the settings.
+// be the same; none, for no translation, is kept), a third language the app does not offer, that
+// equals one of the first two or that has no second one before it is turned off, and a choice for
+// other languages that is unknown, or names a language there is none of, goes back to all of them.
+// Returns the settings.
 export function normalizeSettings(settings) {
   const offered = (code) => LANGS.some((l) => l.code === code);
   if (!offered(settings.langA)) settings.langA = DEFAULTS.langA;
-  if (!offered(settings.langB)) settings.langB = DEFAULTS.langB;
+  if (settings.langB !== '' && !offered(settings.langB)) settings.langB = DEFAULTS.langB;
   if (settings.langB === settings.langA)
     settings.langB = settings.langA === DEFAULTS.langB ? DEFAULTS.langA : DEFAULTS.langB;
-  if (!LANGS.some((l) => l.code === settings.langC) || [settings.langA, settings.langB].includes(settings.langC))
+  if (!settings.langB || !offered(settings.langC) || [settings.langA, settings.langB].includes(settings.langC))
     settings.langC = '';
-  if (!['all', 'A', 'B', 'C'].includes(settings.otherInto) || (settings.otherInto === 'C' && !settings.langC))
-    settings.otherInto = 'all';
+  if (!['all', ...selectedSides(settings)].includes(settings.otherInto)) settings.otherInto = 'all';
   return settings;
 }
 
-// The codes of the languages selected: the first two, and the third when there is one.
+// The places ('A', 'B', 'C') that hold a language: the first, the second unless nothing is translated,
+// and the third when there is one.
+const selectedSides = (settings) => ['A', 'B', 'C'].filter((side) => settings[`lang${side}`]);
+
+// The codes of the languages selected, in the order of their places.
 export const selectedLangs = (settings) => [settings.langA, settings.langB, settings.langC].filter(Boolean);
 
 // The display language setting, or 'auto' when it names none of `localeIds` (the display languages
@@ -110,8 +114,7 @@ export const translateModelOr = (text) => text.trim() || DEFAULTS.translateModel
 // The choices for speech in none of the selected languages: all of them, or one of them (the third
 // only while there is one). Each is { value } or { value, lang } with the code of that language.
 export function otherIntoChoices(settings) {
-  const sides = settings.langC ? ['A', 'B', 'C'] : ['A', 'B'];
-  return [{ value: 'all' }, ...sides.map((s) => ({ value: s, lang: settings[`lang${s}`] }))];
+  return [{ value: 'all' }, ...selectedSides(settings).map((s) => ({ value: s, lang: settings[`lang${s}`] }))];
 }
 
 // The choice shown for `value` among `choices`: itself when it is offered, otherwise all languages.
@@ -120,12 +123,11 @@ export const shownOtherInto = (value, choices) => (choices.some((c) => c.value =
 // The choices for reading aloud: off, one per selected language, and both directions with two
 // languages only. Each is { value } or { value, lang } as above.
 export function readAloudChoices(settings) {
-  const three = !!settings.langC;
-  const sides = three ? ['A', 'B', 'C'] : ['A', 'B'];
+  const sides = selectedSides(settings);
   return [
     { value: 'off' },
     ...sides.map((s) => ({ value: s, lang: settings[`lang${s}`] })),
-    ...(three ? [] : [{ value: 'both' }]),
+    ...(sides.length === 2 ? [{ value: 'both' }] : []),
   ];
 }
 
@@ -135,7 +137,11 @@ export const shownReadAloud = (settings) =>
 
 // Whether reading aloud can be chosen. With two languages it needs the language of each translation,
 // which only the writing system tells, so the two must be written differently. With three, each
-// translation line is requested into a known language.
+// translation line is requested into a known language. With one there is nothing to read.
 export const canReadAloud = (settings) =>
   !!settings.langC ||
-  scriptsDiffer(LANGS.find((l) => l.code === settings.langA).name, LANGS.find((l) => l.code === settings.langB).name);
+  (!!settings.langB &&
+    scriptsDiffer(
+      LANGS.find((l) => l.code === settings.langA).name,
+      LANGS.find((l) => l.code === settings.langB).name,
+    ));

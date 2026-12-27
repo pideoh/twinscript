@@ -20,6 +20,7 @@ export default {
   'header.langB': 'Language 2',
   'header.langC': 'Language 3',
   'header.langC.none': '+ Add a language',
+  'header.langB.none': 'Do not translate',
   'header.swap.title': 'Swap',
   'header.swap.label': 'Swap languages',
   'header.source': 'Audio input',
@@ -35,6 +36,8 @@ export default {
   // transcript and caption zone
   'empty.main': 'Choose two languages and press "Start translating".',
   'empty.sub': 'Speak in either language. It is detected automatically and translated into the other one.',
+  'empty.mainTranscript': 'Choose the language spoken and press "Start transcribing".',
+  'empty.subTranscript': 'What is said is written down in that language. Nothing is translated.',
   'log.jump': 'Latest',
   'player.label': 'Recording',
   'player.play': 'Play',
@@ -48,11 +51,12 @@ export default {
   'dock.label': 'Listening',
   'listen.choices': 'Languages and audio input',
   'listen.languages': 'Languages',
-  'listen.summary.one': '{a} · {input}',
+  'listen.summary.one': '{a} · No translation · {input}',
   'listen.summary.two': '{a} ⇄ {b} · {input}',
   'listen.summary.three': '{a}, {b}, {c} · {input}',
   'now.head': 'Now',
   'now.empty': 'Captions appear here once translation starts',
+  'now.emptyTranscript': 'Captions appear here once transcription starts',
   'caption.title': 'Captions',
   'caption.close': 'Close the caption window',
 
@@ -166,8 +170,12 @@ export default {
     'The file is uploaded to Google (Gemini API) in parts, and each upload is deleted as soon as it has been analyzed.',
   'import.transcript':
     'The transcript is made with speakers, and every line is translated. The session appears when all of it is done; there are no live captions.',
+  'import.transcriptOnly':
+    'The transcript is made with speakers, and is not translated. The session appears when all of it is done; there are no live captions.',
   'import.cost':
     'It costs one pass over the recording with the transcription model, and the translation of every line. Where the model answers only part of a stretch of the recording, the rest is sent again, at extra cost.',
+  'import.costOnly':
+    'It costs one pass over the recording with the transcription model, and a request of the translation model for each piece of text that came back with too little punctuation. Where the model answers only part of a stretch of the recording, the rest is sent again, at extra cost.',
   'import.keep':
     "The audio is kept in the app as the session's recording, converted to 16 kHz mono; the file itself is not kept.",
   'import.limits': 'Files of up to {minutes} minutes and {mb} MB can be imported.',
@@ -200,6 +208,7 @@ export default {
   'rebuild.wording':
     'The lines are made again from the recording: their wording, their number and their times will differ from the transcript made while listening.',
   'rebuild.translations': 'Every line is translated again.',
+  'rebuild.translationsOnly': 'The lines are not translated.',
   'rebuild.speakers':
     'Speakers are labeled again. Names you gave are kept where the speaker can be matched with certainty; otherwise the default name is shown. Speakers you added are not carried over.',
   'rebuild.keep':
@@ -213,6 +222,8 @@ export default {
   'rebuild.stale': 'Summaries and answers made earlier are marked as made from an earlier transcript.',
   'rebuild.cost':
     'It costs one more pass over the recording with the transcription model, and the translation of every line. Where the model answers only part of a stretch of the recording, the rest is sent again, at extra cost.',
+  'rebuild.costOnly':
+    'It costs one more pass over the recording with the transcription model, and a request of the translation model for each piece of text that came back with too little punctuation. Where the model answers only part of a stretch of the recording, the rest is sent again, at extra cost.',
   'rebuild.upload':
     'The recording is uploaded to Google (Gemini API) in parts, and each upload is deleted as soon as it has been analyzed.',
   'rebuild.cancelDialog': 'Cancel',
@@ -292,6 +303,7 @@ export default {
   'status.listening': 'Listening',
   'status.reconnecting': 'Reconnecting…',
   'toggle.start': 'Start translating',
+  'toggle.startTranscript': 'Start transcribing',
   'toggle.stop': 'Stop',
 
   // download dialog

@@ -19,6 +19,7 @@ export default {
   'header.langB': '语言 2',
   'header.langC': '语言 3',
   'header.langC.none': '+ 添加语言',
+  'header.langB.none': '不翻译',
   'header.swap.title': '互换',
   'header.swap.label': '互换语言',
   'header.source': '音频输入',
@@ -34,6 +35,8 @@ export default {
   // transcript and caption zone
   'empty.main': '选择两种语言，然后点击“开始翻译”。',
   'empty.sub': '无论说哪种语言，都会自动识别并翻译成另一种语言。',
+  'empty.mainTranscript': '选择所说的语言，然后点击“开始转写”。',
+  'empty.subTranscript': '说的话会以原语言写成文字，不进行翻译。',
   'log.jump': '最新',
   'player.label': '录音',
   'player.play': '播放',
@@ -47,11 +50,12 @@ export default {
   'dock.label': '收听',
   'listen.choices': '语言和音频输入',
   'listen.languages': '语言',
-  'listen.summary.one': '{a} · {input}',
+  'listen.summary.one': '{a} · 不翻译 · {input}',
   'listen.summary.two': '{a} ⇄ {b} · {input}',
   'listen.summary.three': '{a}、{b}、{c} · {input}',
   'now.head': '当前',
   'now.empty': '开始翻译后，字幕会显示在这里',
+  'now.emptyTranscript': '开始转写后，字幕会显示在这里',
   'caption.title': '字幕',
   'caption.close': '关闭字幕窗口',
 
@@ -159,8 +163,11 @@ export default {
   'import.intro': '将根据该文件创建新会话：',
   'import.upload': '文件会分段上传到 Google（Gemini API），每段在分析完成后立即删除。',
   'import.transcript': '生成带说话人的转写，并翻译每一行。全部完成后才会显示会话；没有实时字幕。',
+  'import.transcriptOnly': '生成带说话人的转写，不进行翻译。全部完成后才会显示会话；没有实时字幕。',
   'import.cost':
     '需要用转写模型处理一次录音，并翻译每一行，这些都会产生费用。如果模型对某段录音只回答了一部分，其余部分会重新发送，费用另计。',
+  'import.costOnly':
+    '需要用转写模型处理一次录音，并用翻译模型为几乎没有标点的文字补上标点，这些都会产生费用。如果模型对某段录音只回答了一部分，其余部分会重新发送，费用另计。',
   'import.keep': '音频会转换为 16 kHz 单声道，作为会话的录音保存在应用中；原文件不会保存。',
   'import.limits': '可导入最长 {minutes} 分钟、最大 {mb} MB 的文件。',
   'import.cancel': '取消',
@@ -186,6 +193,7 @@ export default {
   'rebuild.intro': '将再次转写录音（包括说话人），并据此重新生成转写。变化如下：',
   'rebuild.wording': '各行将根据录音重新生成：措辞、行数和时间都会与收听时生成的转写不同。',
   'rebuild.translations': '每一行都会重新翻译。',
+  'rebuild.translationsOnly': '不进行翻译。',
   'rebuild.speakers':
     '将重新识别说话人。只有在能可靠对应说话人时才保留你设置的名称，否则显示默认名称。你添加的说话人不会保留。',
   'rebuild.keep': '收听时生成的转写会连同其翻译和说话人一起保留，并且可以恢复。',
@@ -195,6 +203,8 @@ export default {
   'rebuild.stale': '之前生成的摘要和回答会被标记为基于较早的转写。',
   'rebuild.cost':
     '需要再用转写模型处理一次录音，并翻译每一行，这些都会产生费用。如果模型对某段录音只回答了一部分，其余部分会重新发送，费用另计。',
+  'rebuild.costOnly':
+    '需要再用转写模型处理一次录音，并用翻译模型为几乎没有标点的文字补上标点，这些都会产生费用。如果模型对某段录音只回答了一部分，其余部分会重新发送，费用另计。',
   'rebuild.upload': '录音会分段上传到 Google（Gemini API），每段在分析完成后立即删除。',
   'rebuild.cancelDialog': '取消',
   'rebuild.confirm': '重新生成',
@@ -268,6 +278,7 @@ export default {
   'status.listening': '正在收听',
   'status.reconnecting': '正在重新连接…',
   'toggle.start': '开始翻译',
+  'toggle.startTranscript': '开始转写',
   'toggle.stop': '停止',
 
   // download dialog

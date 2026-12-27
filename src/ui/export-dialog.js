@@ -5,6 +5,7 @@ import {
   buildTranscript,
   formatDateTime,
   formatElapsed,
+  isTranscriptOnly,
   recordingFileName,
   safeFileName,
   serializeSession,
@@ -70,6 +71,7 @@ export function createExportDialog({
     const trace = getTrace();
     if (trace) rows.push(traceButton(trace));
     els.recordings.replaceChildren(...rows);
+    els.exportContentField.hidden = isTranscriptOnly(sess); // there is only the source to save
     els.exportDialog.showModal();
   };
 

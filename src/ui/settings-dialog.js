@@ -88,7 +88,7 @@ export function createSettingsDialog({
   function relocalize() {
     applyLocale();
     for (const sel of [els.langA, els.langB, els.langC])
-      for (const o of sel.options) o.text = o.value ? langLabel(o.value) : t('header.langC.none');
+      for (const o of sel.options) o.text = o.value ? langLabel(o.value) : t(`header.${sel.id}.none`);
     els.uiLang.options[0].text = t('settings.uiLang.auto');
     fillOtherInto();
     fillReadAloud();
@@ -117,6 +117,7 @@ export function createSettingsDialog({
   for (const sel of [els.langA, els.langB]) {
     for (const l of LANGS) sel.add(new Option(langLabel(l.code), l.code));
   }
+  els.langB.add(new Option(t('header.langB.none'), ''), 0);
   els.langC.add(new Option(t('header.langC.none'), ''));
   for (const l of LANGS) els.langC.add(new Option(langLabel(l.code), l.code));
   els.langA.value = settings.langA;
@@ -154,7 +155,7 @@ export function createSettingsDialog({
     langsChanged();
   }
   // The choices for another language and for reading aloud are stored as a place (A / B / C) but
-  // mean a language, so they follow that language when it changes places. A choice of the third
+  // mean a language, so they follow that language when it changes places. A choice of the second or third
   // language that is turned off becomes 'all' for other languages and 'off' for reading aloud.
   function setLangs(a, b, c) {
     const was = { A: settings.langA, B: settings.langB, C: settings.langC };
@@ -193,6 +194,9 @@ export function createSettingsDialog({
     els.vocabulary.value = settings.vocabulary;
     els.fontSize.value = settings.fontSize;
     els.uiLang.value = settings.uiLang;
+    // Without translation there is nothing to choose about it.
+    els.otherIntoField.hidden = !settings.langB;
+    els.captionContentField.hidden = !settings.langB;
     fillOtherInto();
     els.otherInto.value = settings.otherInto;
     fillReadAloud();
@@ -261,7 +265,7 @@ export function createSettingsDialog({
     els.otherInto.value = shownOtherInto(value, choices);
   }
   function fillReadAloud() {
-    els.readAloudField.hidden = !reader.available;
+    els.readAloudField.hidden = !reader.available || !settings.langB;
     const label = (c) => {
       if (c.value === 'off') return t('settings.readAloud.off');
       if (c.value === 'both') return t('settings.readAloud.both');
@@ -360,10 +364,10 @@ export function createSettingsDialog({
     checkForUpdates(); // turned on: asks if it is time; turned off: hides the notice
   });
 
-  // Shows the languages of a session that is opened: `a`, `b` and `c` ('' for none) become the
+  // Shows the languages of a session that is opened: { A, B, C } ('' for none) become the
   // selected languages, and the selects show them. Not saved here.
-  function selectLangs(a, b, c) {
-    setLangs(a, b, c);
+  function selectLangs({ A, B, C }) {
+    setLangs(A, B, C);
     showLangs({ A: settings.langA, B: settings.langB, C: settings.langC });
   }
 

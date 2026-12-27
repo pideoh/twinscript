@@ -19,6 +19,7 @@ export default {
   'header.langB': '言語2',
   'header.langC': '言語3',
   'header.langC.none': '+ 言語を追加',
+  'header.langB.none': '翻訳しない',
   'header.swap.title': '入れ替え',
   'header.swap.label': '言語を入れ替え',
   'header.source': '音声入力',
@@ -34,6 +35,8 @@ export default {
   // transcript and caption zone
   'empty.main': '言語を2つ選んで「翻訳開始」を押してください。',
   'empty.sub': 'どちらの言語で話しても自動で判定し、もう一方の言語に翻訳します。',
+  'empty.mainTranscript': '話す言語を選んで「文字起こし開始」を押してください。',
+  'empty.subTranscript': '話した言葉をその言語のまま文字にします。翻訳はしません。',
   'log.jump': '最新へ',
   'player.label': '録音',
   'player.play': '再生',
@@ -47,11 +50,12 @@ export default {
   'dock.label': '聞き取り',
   'listen.choices': '言語と音声入力',
   'listen.languages': '言語',
-  'listen.summary.one': '{a} ・ {input}',
+  'listen.summary.one': '{a} ・ 翻訳なし ・ {input}',
   'listen.summary.two': '{a} ⇄ {b} ・ {input}',
   'listen.summary.three': '{a}、{b}、{c} ・ {input}',
   'now.head': 'いま',
   'now.empty': '翻訳を開始すると、ここに字幕が出ます',
+  'now.emptyTranscript': '文字起こしを開始すると、ここに字幕が出ます',
   'caption.title': '字幕',
   'caption.close': '字幕ウィンドウを閉じる',
 
@@ -163,8 +167,12 @@ export default {
   'import.upload': 'ファイルは分割して Google（Gemini API）にアップロードし、それぞれ解析が終わるとすぐに削除します。',
   'import.transcript':
     '話者つきで文字起こしし、すべての行を翻訳します。セッションはすべて終わってから表示されます。リアルタイムの字幕はありません。',
+  'import.transcriptOnly':
+    '話者つきで文字起こしします。翻訳はしません。セッションはすべて終わってから表示されます。リアルタイムの字幕はありません。',
   'import.cost':
     '文字起こしモデルで録音を処理する料金と、すべての行の翻訳の料金がかかります。録音の一部について答えが途中までしか返らなかったときは、残りを送り直すため、その分の料金も加わります。',
+  'import.costOnly':
+    '文字起こしモデルで録音を処理する料金と、句読点がほとんどないまま返った文章に句読点を補う翻訳モデルの料金がかかります。録音の一部について答えが途中までしか返らなかったときは、残りを送り直すため、その分の料金も加わります。',
   'import.keep':
     '音声は 16 kHz モノラルに変換して、セッションの録音としてアプリに保存されます。元のファイルは保存されません。',
   'import.limits': '読み込めるのは {minutes} 分、{mb} MB までのファイルです。',
@@ -194,6 +202,7 @@ export default {
   'rebuild.intro': '録音をもう一度、話者つきで文字起こしして、文字起こしを作り直します。変わること:',
   'rebuild.wording': '行は録音から作り直されます。言い回し、行の数、時刻は聞き取り時の文字起こしと変わります。',
   'rebuild.translations': 'すべての行をもう一度翻訳します。',
+  'rebuild.translationsOnly': '翻訳はしません。',
   'rebuild.speakers':
     '話者をもう一度識別します。付けた名前は、話者を確実に対応付けられるときだけ引き継ぎ、それ以外は既定の名前になります。追加した話者は引き継がれません。',
   'rebuild.keep': '聞き取り時の文字起こしは翻訳と話者ごと保存され、元に戻せます。',
@@ -205,6 +214,8 @@ export default {
   'rebuild.stale': 'これまでに作った要約と回答には、前の文字起こしから作ったことが示されます。',
   'rebuild.cost':
     '文字起こしモデルで録音をもう一度処理する料金と、すべての行の翻訳の料金がかかります。録音の一部について答えが途中までしか返らなかったときは、残りを送り直すため、その分の料金も加わります。',
+  'rebuild.costOnly':
+    '文字起こしモデルで録音をもう一度処理する料金と、句読点がほとんどないまま返った文章に句読点を補う翻訳モデルの料金がかかります。録音の一部について答えが途中までしか返らなかったときは、残りを送り直すため、その分の料金も加わります。',
   'rebuild.upload': '録音は分割して Google（Gemini API）にアップロードし、それぞれ解析が終わるとすぐに削除します。',
   'rebuild.cancelDialog': 'キャンセル',
   'rebuild.confirm': '作り直す',
@@ -282,6 +293,7 @@ export default {
   'status.listening': '聞き取り中',
   'status.reconnecting': '再接続中…',
   'toggle.start': '翻訳開始',
+  'toggle.startTranscript': '文字起こし開始',
   'toggle.stop': '停止',
 
   // download dialog
