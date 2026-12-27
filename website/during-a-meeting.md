@@ -29,6 +29,11 @@ settings. With two languages, the app recognizes such speech by its writing syst
 meeting) and shows both translations, each on its own tagged line; speech in a language written like one of the two
 (French when English is selected) is translated into the first language, or into the one chosen in settings.
 
+For a meeting in one language, choose "Do not translate" in place of the second language and press "Start
+transcribing". The transcript is written in the language spoken, in one column, and no translation is requested; the
+summary, the questions and the speaker labels work as in any session. The choice belongs to the session, like its
+languages. Lines translated before it was made keep their translation.
+
 ## Audio input
 
 - **Microphone**: for a meeting in the room.

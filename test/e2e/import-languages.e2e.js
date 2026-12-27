@@ -38,10 +38,10 @@ test('the dialog starts from the languages chosen for listening, keeps two diffe
   for (const name of ['言語1', '言語2', '言語3'])
     assert.ok(await group.getByRole('combobox', { name }).isVisible(), name);
   assert.ok(await group.getByRole('button', { name: '言語を入れ替え' }).isVisible());
-  // The same languages as the listening choice; the third can be left out.
+  // The same languages as the listening choice; the second and the third can be left out.
   const offered = (id) => page.locator(`#${id} option`).allTextContents();
   assert.equal((await offered('importLangA')).length, 14);
-  assert.deepEqual(await offered('importLangB'), await offered('importLangA'));
+  assert.deepEqual(await offered('importLangB'), ['翻訳しない', ...(await offered('importLangA'))]);
   assert.deepEqual(await offered('importLangC'), ['+ 言語を追加', ...(await offered('importLangA'))]);
 
   // Another first language; then the second one set to it: they trade places, never the same twice.

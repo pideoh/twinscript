@@ -11,6 +11,7 @@ down and shows the translation beside it. The interface is available in English,
 ![A Japanese and English meeting turning into text as it is spoken, with the translation next to it; after it is stopped, a summary of the meeting is written on the Summary tab and a question about it is answered on the Questions tab](docs/demo.png)
 
 - Two-way: speak in any of the selected languages, with no switching. What is shown is continued, not rewritten.
+- One language works too: the transcript, summaries and questions, without translation.
 - Captions in a window that stays above slides and meeting apps, including full screen.
 - After the meeting: summaries, answers to questions about the meeting, speaker labels, and playback of the recording.
 - No server: the app talks to Google's Gemini API directly, with your own API key, stored encrypted on your computer.

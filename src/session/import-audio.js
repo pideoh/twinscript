@@ -134,8 +134,8 @@ export function titleFromFileName(name) {
 }
 
 /**
- * The languages an import uses. chosen: { A, B, C } as the dialog's selects show them ('' for no third
- * language; they keep the listening choice's rules, src/ui/langs.js); listening: { A, B, C }, the
+ * The languages an import uses. chosen: { A, B, C } as the dialog's selects show them (B '' to not
+ * translate, C '' for no third language; they keep the listening choice's rules, src/ui/langs.js); listening: { A, B, C }, the
  * languages chosen for listening, which `otherInto` (the setting for speech in none of the languages:
  * 'A', 'B', 'C' or 'all') names a place among. Returns { codes: { langA, langB, langC? } for the session,
  * langs: [{ code, name }] for transcription and translation, otherInto }. The setting means the
@@ -146,7 +146,9 @@ export function importLanguages(chosen, listening, otherInto) {
   const codes = { langA: chosen.A, langB: chosen.B, ...(chosen.C && { langC: chosen.C }) };
   return {
     codes,
-    langs: Object.values(codes).map((code) => LANGS.find((l) => l.code === code)),
+    langs: Object.values(codes)
+      .filter(Boolean)
+      .map((code) => LANGS.find((l) => l.code === code)),
     otherInto: followPlace(otherInto, listening, chosen, 'all'),
   };
 }

@@ -87,7 +87,13 @@ function setup({ langs = [JA, EN], readAloud = 'off', source = 'mic', platform =
   const spoken = [];
   const waits = [];
   const saved = [];
-  const settings = { langA: langs[0].code, langB: langs[1].code, langC: langs[2]?.code ?? '', readAloud, source };
+  const settings = {
+    langA: langs[0].code,
+    langB: langs[1]?.code ?? '',
+    langC: langs[2]?.code ?? '',
+    readAloud,
+    source,
+  };
   let run = null;
   let ids = 0;
   const flow = createFlow({
@@ -472,4 +478,17 @@ test('with three languages only the line whose translation came back empty says 
   assert.deepEqual(view.page.get(seg).lines.get('ja-JP'), { text: '皆さん、おはようございます。', cls: undefined });
   assert.deepEqual(view.page.get(seg).lines.get('ko-KR'), { text: 'failed: error.noTranslation', cls: 'error' });
   assert.equal(seg.tgt, '皆さん、おはようございます。');
+});
+
+test('with one language a finished sentence is shown and saved without a translation request', async () => {
+  const { run, view, translator, saved, spoken } = setup({ langs: [JA], readAloud: 'A' });
+  run.tracker.final('おはようございます、皆さん。');
+  await settle();
+  const [seg] = run.session.segments;
+  assert.equal(view.page.get(seg).src, 'おはようございます、皆さん。');
+  assert.equal(view.page.get(seg).live, false);
+  assert.equal(seg.tgt, '');
+  assert.ok(saved.includes(run.session));
+  assert.deepEqual(translator.requests, []);
+  assert.deepEqual(spoken, []);
 });

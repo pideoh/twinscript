@@ -8,6 +8,7 @@ import {
   langLabel,
   langName,
   langTag,
+  sessionLangs,
 } from '../../../../src/ui/langs.js';
 
 const places = (A, B, C = '') => ({ A, B, C });
@@ -167,4 +168,34 @@ test('turning the third language off or choosing a new one changes nothing else'
   const stored = places('ja-JP', 'en-US', 'ko-KR');
   assert.deepEqual(followThirdLangChange(places('ja-JP', 'en-US', ''), stored), places('ja-JP', 'en-US', ''));
   assert.deepEqual(followThirdLangChange(places('ja-JP', 'en-US', 'fr-FR'), stored), places('ja-JP', 'en-US', 'fr-FR'));
+});
+
+test('choosing not to translate turns the third language off and keeps the first', () => {
+  const stored = places('ja-JP', 'en-US', 'ko-KR');
+  assert.deepEqual(followLangChange('B', places('ja-JP', '', 'ko-KR'), stored), places('ja-JP', ''));
+  // The language spoken can still be changed.
+  assert.deepEqual(followLangChange('A', places('fr-FR', ''), places('ja-JP', '')), places('fr-FR', ''));
+});
+
+test('translating again into the language spoken never leaves the first one empty', () => {
+  const now = followLangChange('B', places('ja-JP', 'ja-JP'), places('ja-JP', ''));
+  assert.equal(now.B, 'ja-JP');
+  assert.ok(now.A && now.A !== now.B);
+});
+
+test('a choice of the second language falls back when nothing is translated any more', () => {
+  assert.equal(followPlace('B', places('ja-JP', 'en-US'), places('ja-JP', ''), 'all'), 'all');
+  assert.equal(followPlace('A', places('ja-JP', 'en-US'), places('ja-JP', ''), 'all'), 'A');
+});
+
+test('a session is opened in its own languages, one without translation included', () => {
+  const selected = { langA: 'ko-KR', langB: 'fr-FR', langC: '' };
+  const opened = (langA, langB, langC) => sessionLangs({ langA, langB, langC }, selected);
+  assert.deepEqual(opened('ja-JP', 'en-US'), places('ja-JP', 'en-US'));
+  assert.deepEqual(opened('ja-JP', 'en-US', 'de-DE'), places('ja-JP', 'en-US', 'de-DE'));
+  assert.deepEqual(opened('ja-JP', ''), places('ja-JP', ''));
+  // Languages the app does not offer, or twice the same: the ones selected now.
+  assert.deepEqual(opened('xx-XX', 'en-US'), places('ko-KR', 'fr-FR'));
+  assert.deepEqual(opened('ja-JP', 'ja-JP'), places('ko-KR', 'fr-FR'));
+  assert.deepEqual(opened('ja-JP', undefined), places('ko-KR', 'fr-FR'));
 });

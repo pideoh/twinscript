@@ -15,6 +15,7 @@
 // - With the settle strategy, an in-progress translation of the same text as the finished one is
 //   the final translation (the pacer's handover); a finished translation is read aloud once.
 // - With a third language, or two and a sentence in neither, a sentence has one line per target.
+// - With one language nothing is translated: sentences are shown and saved without a request.
 // - scripts/tuning/replay.mjs runs this flow, with a view that records what would be shown and a
 //   simulated clock, to score pacing strategies outside the app: the clock and timers stay injected.
 
@@ -27,7 +28,7 @@ import { languageByScript, scriptsDiffer, sourceByScript, targetByScript } from 
 import { passes, RateLimitError } from './translator.js';
 
 // A run `r` (made by the app's start()) carries what the translator was given: { session, langs:
-// [{ code, name }] (two or three), otherInto, translator, pacer, tracker }; the flow makes its
+// [{ code, name }] (one to three), otherInto, translator (null with one language), pacer, tracker }; the flow makes its
 // tracker (tracker(r)) and pacer (pacer(r)).
 // view: the transcript view; reader: reads aloud (available, speak(text, code)); settings: the app's
 // settings (interimTranslate, interimInterval, readAloud, source); getRun(): the run in progress, or
@@ -93,7 +94,7 @@ export function createFlow({
     return createPacer({
       strategy,
       options: {
-        enabled: () => settings.interimTranslate,
+        enabled: () => settings.interimTranslate && r.langs.length > 1,
         interval: () => settings.interimInterval,
       },
       translate: (text, context) =>
@@ -159,7 +160,8 @@ export function createFlow({
     view.setText(seg, 'src', text);
     if (!r.session.segments.includes(seg)) r.session.segments.push(seg);
     markDirty(r.session);
-    translateFinal(r, seg);
+    if (r.langs.length > 1) translateFinal(r, seg);
+    else delete seg.handover;
   }
 
   // lang: with a third language, the target whose own earlier translations are wanted.

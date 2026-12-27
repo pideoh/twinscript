@@ -133,7 +133,8 @@ rebuilt (`gemini-3.5-transcribe`, with speakers), and every line is translated.
 
 - Formats: WAV, MP3, M4A and MP4 (AAC), AAC, FLAC, Ogg and WebM, up to 2 hours and 2000 MB. AIFF and CAF cannot be
   read. Files in Vorbis (some Ogg and WebM files) are decoded whole and can be at most 1 hour and 500 MB.
-- The languages are chosen in the dialog: two, and an optional third, from the same list and with the same rules as in
+- The languages are chosen in the dialog: two, and an optional third, or one with "Do not translate" (the lines are
+  then not translated), from the same list and with the same rules as in
   the bottom bar, starting from the ones selected there. They apply to this import and the session it makes; the
   languages selected in the bottom bar stay as they are until the new session is shown, which, like any session
   opened, shows its own.

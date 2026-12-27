@@ -396,3 +396,22 @@ test('a recording whose words came back without punctuation gets it from the pun
   );
   assert.ok(progress.findIndex((p) => p.step === 'punctuate') < progress.findIndex((p) => p.step === 'translate'));
 });
+
+test('with one language the lines come back without a translation, and none is asked for', async () => {
+  const progress = [];
+  const { segments, failures } = await transcribeRecording({
+    pieces: [recording(8000)],
+    rate: RATE,
+    langs: [EN],
+    diarizer: standInDiarizer([['Good.', 600, 900, 'spk:A']]),
+    translator: null,
+    uid: ids(),
+    onProgress: (p) => progress.push(p.step),
+  });
+  assert.deepEqual(
+    segments.map(({ src, tgt }) => [src, tgt]),
+    [['Good.', '']],
+  );
+  assert.deepEqual(failures, []);
+  assert.ok(!progress.includes('translate'));
+});

@@ -28,11 +28,20 @@ test('three languages are all named, in their order', () => {
   );
 });
 
-test('no third language (an empty name) is two languages; a missing one is left out', () => {
+test('no third language (an empty name) is two languages', () => {
   setLocale('en');
   assert.equal(
     listenSummary({ languages: ['Korean', 'English', ''], input: 'Microphone' }, t),
     'Korean ⇄ English · Microphone',
   );
-  assert.equal(listenSummary({ languages: ['Korean', ''], input: 'Microphone' }, t), 'Korean · Microphone');
+});
+
+test('one language reads as not translated', () => {
+  const summary = (language, input) => listenSummary({ languages: [language, '', ''], input }, t);
+  setLocale('en');
+  assert.equal(summary('Korean', 'Microphone'), 'Korean · No translation · Microphone');
+  setLocale('ja');
+  assert.equal(summary('日本語', 'マイク'), '日本語 ・ 翻訳なし ・ マイク');
+  setLocale('zh-Hans');
+  assert.equal(summary('日语', '麦克风'), '日语 · 不翻译 · 麦克风');
 });

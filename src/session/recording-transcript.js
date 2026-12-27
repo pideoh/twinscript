@@ -146,7 +146,7 @@ function numberByLines(lines) {
 /**
  * Makes a transcript, with translations, from a recording.
  *   pieces: [{ samples: Int16Array at `rate`, elapsedStart, startedAt? }], the recordings in order;
- *   langs: [{ code, name }] (two or three) and otherInto ('A', 'B', 'C' or 'all') as for translation;
+ *   langs: [{ code, name }] (two or three, or one to not translate the lines) and otherInto ('A', 'B', 'C' or 'all') as for translation;
  *   diarizer: upload / analyze / remove as GeminiDiarizer; punctuator: as GeminiPunctuator (its own
  *   onUsage counts its requests; without one, the words are kept as they came); translator: as
  *   GeminiTranslator (its own onUsage counts the translations); uid(): a new line id; signal:
@@ -218,16 +218,19 @@ export async function transcribeRecording({
       ...(speaker && { speaker }),
     };
   });
-  onProgress({ step: 'translate', done: 0, total: segments.length });
-  const failures = await translateLines(segments, {
-    langs,
-    otherInto,
-    translator,
-    signal,
-    concurrency,
-    wait,
-    onProgress: ({ done, total }) => onProgress({ step: 'translate', done, total }),
-  });
+  let failures = [];
+  if (langs.length > 1) {
+    onProgress({ step: 'translate', done: 0, total: segments.length });
+    failures = await translateLines(segments, {
+      langs,
+      otherInto,
+      translator,
+      signal,
+      concurrency,
+      wait,
+      onProgress: ({ done, total }) => onProgress({ step: 'translate', done, total }),
+    });
+  }
   return {
     segments,
     speakers: [...ids.values()].map((id) => ({ id, name: '' })),

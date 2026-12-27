@@ -74,8 +74,8 @@
         <div class="log-wrap">
           <div id="log" aria-live="polite">
             <div id="empty" class="empty">
-              <p data-i18n="empty.main">Choose two languages and press "Start translating".</p>
-              <p class="sub" data-i18n="empty.sub">Speak in either language. It is detected automatically and translated into the other one.</p>
+              <p id="emptyMain" data-i18n="empty.main">Choose two languages and press "Start translating".</p>
+              <p id="emptySub" class="sub" data-i18n="empty.sub">Speak in either language. It is detected automatically and translated into the other one.</p>
             </div>
             <div id="anchor"></div>
           </div>
@@ -199,7 +199,7 @@
             <option value="srt" data-i18n="export.format.srt">Subtitles (.srt)</option>
           </select></span>
         </label>
-        <label class="form-control"><span class="form-label" data-i18n="export.content">Content</span>
+        <label id="exportContentField" class="form-control"><span class="form-label" data-i18n="export.content">Content</span>
           <span class="select-wrap"><select id="exportContent" class="select">
             <option value="both" data-i18n="export.content.both">Source and translation</option>
             <option value="src" data-i18n="export.content.src">Source only</option>
@@ -258,12 +258,12 @@
         <p id="rebuildIntro" class="rebuild-intro" data-i18n="rebuild.intro">The recording is transcribed again, with speakers, and the transcript is made anew from it. What changes:</p>
         <ul class="rebuild-changes">
           <li data-i18n="rebuild.wording">The lines are made again from the recording: their wording, their number and their times will differ from the transcript made while listening.</li>
-          <li data-i18n="rebuild.translations">Every line is translated again.</li>
+          <li id="rebuildTranslations" data-i18n="rebuild.translations">Every line is translated again.</li>
           <li data-i18n="rebuild.speakers">Speakers are labeled again. Names you gave are kept where the speaker can be matched with certainty; otherwise the default name is shown. Speakers you added are not carried over.</li>
           <li id="rebuildKeep" data-i18n="rebuild.keep">The transcript made while listening is kept, with its translations and speakers, and can be restored.</li>
           <li id="rebuildReplace" data-i18n="rebuild.replace" hidden>The transcript made while listening stays kept and can be restored; the transcript rebuilt earlier is replaced.</li>
           <li data-i18n="rebuild.stale">Summaries and answers made earlier are marked as made from an earlier transcript.</li>
-          <li data-i18n="rebuild.cost">It costs one more pass over the recording with the transcription model, and the translation of every line.</li>
+          <li id="rebuildCost" data-i18n="rebuild.cost">It costs one more pass over the recording with the transcription model, and the translation of every line.</li>
           <li data-i18n="rebuild.upload">The recording is uploaded to Google (Gemini API) in parts, and each upload is deleted as soon as it has been analyzed.</li>
         </ul>
       </div>
@@ -301,8 +301,8 @@
         <p id="importIntro" class="rebuild-intro" data-i18n="import.intro">A new session is made from the file:</p>
         <ul class="rebuild-changes">
           <li data-i18n="import.upload">The file is uploaded to Google (Gemini API) in parts, and each upload is deleted as soon as it has been analyzed.</li>
-          <li data-i18n="import.transcript">The transcript is made with speakers, and every line is translated. The session appears when all of it is done; there are no live captions.</li>
-          <li data-i18n="import.cost">It costs one pass over the recording with the transcription model, and the translation of every line.</li>
+          <li id="importTranscript" data-i18n="import.transcript">The transcript is made with speakers, and every line is translated. The session appears when all of it is done; there are no live captions.</li>
+          <li id="importCost" data-i18n="import.cost">It costs one pass over the recording with the transcription model, and the translation of every line.</li>
           <li data-i18n="import.keep">The audio is kept in the app as the session's recording, converted to 16 kHz mono; the file itself is not kept.</li>
           <li id="importLimits"></li>
         </ul>
@@ -430,7 +430,7 @@
         </label>
         <fieldset class="settings-group">
           <legend class="settings-group-title" data-i18n="settings.captions">Captions</legend>
-          <label class="form-control"><span class="form-label" data-i18n="settings.captionContent">Show</span>
+          <label id="captionContentField" class="form-control"><span class="form-label" data-i18n="settings.captionContent">Show</span>
             <span class="select-wrap"><select id="captionContent" class="select">
               <option value="both" data-i18n="settings.captionContent.both">Source and translation</option>
               <option value="tgt" data-i18n="settings.captionContent.tgt">Translation only</option>

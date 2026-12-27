@@ -31,7 +31,7 @@ import { createExportDialog } from './ui/export-dialog.js';
 import { applyTranslations, getLocale, t } from './ui/i18n.js';
 import { octicon } from './ui/icons.js';
 import { createImportPanel } from './ui/import-panel.js';
-import { LANGS } from './ui/langs.js';
+import { LANGS, sessionLangs } from './ui/langs.js';
 import { createListenChoices } from './ui/listen-choices.js';
 import { createPlayer } from './ui/player.js';
 import { createQuestionsPanel } from './ui/questions-panel.js';
@@ -43,6 +43,7 @@ import { createSpeakerPanel } from './ui/speaker-panel.js';
 import { createSummaryPanel } from './ui/summary-panel.js';
 import { createTemplateEditor, createTemplateStore } from './ui/template-editor.js';
 import { createToast } from './ui/toast.js';
+import { createTranscriptOnly } from './ui/transcript-only.js';
 import { createTranscriptView } from './ui/transcript-view.js';
 import { createUpdateNotice } from './ui/update-notice.js';
 import { createUsageDialog } from './ui/usage-dialog.js';
@@ -102,11 +103,12 @@ const settingsDialog = createSettingsDialog({
       setSessionLangC(current);
       saver.markDirty(current);
     }
+    transcriptOnly.render();
   },
   onRelocalize: () => {
     listenChoices.render();
     setStatus(statusState);
-    els.toggle.textContent = t(run ? 'toggle.stop' : 'toggle.start');
+    transcriptOnly.render();
     sidebar.render();
     summaryPanel.fillTemplates();
     templateEditor.renderList();
@@ -135,6 +137,8 @@ const settingsDialog = createSettingsDialog({
 });
 const langLabel = settingsDialog.langLabel;
 const listenChoices = createListenChoices({ els, t, settings, langLabel }); // the bottom bar's button and popover
+// What the screen shows when nothing is translated, and the main button's text (src/ui/transcript-only.js).
+const transcriptOnly = createTranscriptOnly({ els, t, settings, getCurrent: () => current, getRun: () => run });
 // A session with two languages keeps the shape it always had: no langC at all.
 function setSessionLangC(sess) {
   if (settings.langC) sess.langC = settings.langC;
@@ -209,12 +213,8 @@ async function showSession(sess) {
   }
   flow.forgetLive();
   view.showAll(sess);
-  const [a, b] =
-    LANGS.some((l) => l.code === sess.langA) && LANGS.some((l) => l.code === sess.langB) && sess.langA !== sess.langB
-      ? [sess.langA, sess.langB]
-      : [settings.langA, settings.langB];
-  const langC = sess.langC;
-  settingsDialog.selectLangs(a, b, LANGS.some((l) => l.code === langC) && langC !== a && langC !== b ? langC : '');
+  settingsDialog.selectLangs(sessionLangs(sess, settings));
+  transcriptOnly.render();
   listenChoices.render();
   saveSettings();
   captionWindow.applyOptions();
@@ -522,11 +522,11 @@ function setStatus(state) {
 }
 
 function setRunning(running) {
-  els.toggle.textContent = t(running ? 'toggle.stop' : 'toggle.start');
   els.toggle.classList.toggle('stop', running);
   document.body.classList.toggle('running', running);
   els.now.hidden = !running;
-  for (const el of [els.langA, els.langB, els.langC, els.swap, els.source, els.newSession]) el.disabled = running;
+  for (const el of [els.langA, els.langB, els.langC, els.source, els.newSession]) el.disabled = running;
+  transcriptOnly.render();
   if (!running) {
     setStatus('idle');
     els.level.style.width = '0';
@@ -545,17 +545,15 @@ async function start() {
     toast(t('toast.apiKeyFirst'), 6000, 'warning');
     return settingsDialog.open();
   }
-  const langA = LANGS.find((l) => l.code === settings.langA);
-  const langB = LANGS.find((l) => l.code === settings.langB);
-  const langC = LANGS.find((l) => l.code === settings.langC);
+  const langs = selectedLangs(settings).map((code) => LANGS.find((l) => l.code === code));
   const sess = current;
-  sess.langA = langA.code;
-  sess.langB = langB.code;
+  sess.langA = settings.langA;
+  sess.langB = settings.langB;
   setSessionLangC(sess);
   const r = {
     session: sess,
     // what the translator was given, whatever the selects say later
-    langs: langC ? [langA, langB, langC] : [langA, langB],
+    langs,
     baseMs: sess.activeMs,
     startedAt: 0,
     otherInto: settings.otherInto,
@@ -598,7 +596,7 @@ async function start() {
     usageLog.recordUsage(sess, addTokens(emptyUsage(), 'translation', model, usageMetadata));
   if (MOCK) {
     r.translator = new MockTranslator({ model: settings.translateModel, onUsage });
-    r.transcriber = new MockTranscriber({ ...handlers, languages: [langA, langB, langC].map((l) => l?.name) });
+    r.transcriber = new MockTranscriber({ ...handlers, languages: langs.map((l) => l.name) });
   } else {
     const { translateModel: model, glossary } = settings;
     r.translator = translatorFor({ apiKey, model, langs: r.langs, otherInto: r.otherInto, glossary, onUsage });
@@ -716,7 +714,7 @@ const flow = createFlow({
 
 // ---------- startup ----------
 setStatus('idle');
-els.toggle.textContent = t('toggle.start');
+transcriptOnly.render();
 // Until that window is closed the list below stays empty, so say why.
 store.onUpgradeBlocked(() => toast(t('toast.upgradeBlocked'), 60_000, 'warning'));
 try {
