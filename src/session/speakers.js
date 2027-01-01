@@ -40,9 +40,10 @@
 // parts were taken to about 6 minutes, 15-minute parts were whole). So the longest part sent is
 // one current maximum (nextPartMax): it starts at PART_MAX_MS and only shrinks, to half of what was
 // sent after an answer that is cut off, and to SHORT_ANSWER_FACTOR times what was taken after an
-// answer gone on from (not below MIN_PART_MS); later parts keep it. Several answers in a row can be
-// cut off for the same start (measured: at 25 and at 12.5 minutes), so a part is halved as often as
-// that makes it shorter.
+// answer gone on from (neither below MIN_PART_MS); later parts keep it. Several answers in a row can
+// be cut off for the same start (measured: at 6.3 and at 3.1 minutes), so that part is halved as
+// often as that makes it shorter, also below MIN_PART_MS; the parts after it are not (measured: the
+// rest of a 70-minute recording in parts of 1.5 minutes sent 4 times the recording).
 //
 // Words keep their text (in memory only), so the same pass can also make a new transcript
 // (src/session/recording-transcript.js). A word the model gave no speaker is kept with no label: it
@@ -309,7 +310,8 @@ export function halfCut(sentMs, { overlapMs = OVERLAP_MS, minStepMs = MIN_STEP_M
 /**
  * The longest part to send from now on, given the current maximum `maxMs` and what came of the last
  * request (sentMs: the length of its part; takenMs: how far into it the answer was taken):
- *   reason 'incomplete' (the answer was cut off): halfCut(sentMs);
+ *   reason 'incomplete' (the answer was cut off): halfCut(sentMs), at least MIN_PART_MS, never above
+ *     maxMs; the part itself is asked again at halfCut(sentMs);
  *   reason 'words' or 'labels', for an answer the next part goes on from (step 'resume'): takenMs
  *     times `factor`, at least MIN_PART_MS (and an overlap and MIN_STEP_MS), never above maxMs;
  *   anything else ('whole', 'none', an answer taken as it came): maxMs.
@@ -320,9 +322,9 @@ export function nextPartMax(
   { reason, sentMs, takenMs },
   { factor = SHORT_ANSWER_FACTOR, minPartMs = MIN_PART_MS, overlapMs = OVERLAP_MS, minStepMs = MIN_STEP_MS } = {},
 ) {
-  if (reason === 'incomplete') return halfCut(sentMs, { overlapMs, minStepMs });
-  if (reason !== 'words' && reason !== 'labels') return maxMs;
   const floor = Math.max(minPartMs, overlapMs + minStepMs);
+  if (reason === 'incomplete') return Math.min(maxMs, Math.max(floor, halfCut(sentMs, { overlapMs, minStepMs })));
+  if (reason !== 'words' && reason !== 'labels') return maxMs;
   return Math.min(maxMs, Math.max(floor, Math.round(takenMs * factor)));
 }
 

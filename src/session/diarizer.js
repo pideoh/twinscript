@@ -293,12 +293,13 @@ export async function labelSpeakers({
       }
       if (answer.status === 'incomplete') {
         // Again with half as much, as often as that is shorter (a part that is short already is sent
-        // once more as it is); later parts keep that length.
-        partMax = nextPartMax(partMax, { reason: 'incomplete', sentMs: part.endMs - part.startMs }, { overlapMs });
-        const shorter = nextPart(startMs, totalMs, { maxMs: partMax, overlapMs });
+        // once more as it is). Later parts get shorter too, but not as short as this one may have to.
+        const sentMs = part.endMs - part.startMs;
+        partMax = nextPartMax(partMax, { reason: 'incomplete', sentMs }, { overlapMs });
+        cutMs = halfCut(sentMs, { overlapMs });
+        const shorter = nextPart(startMs, totalMs, { maxMs: cutMs, overlapMs });
         if (retried && shorter.endMs >= part.endMs) throw new MessageError('error.speakersIncomplete');
         retried = true;
-        cutMs = partMax;
         part = shorter;
         continue;
       }

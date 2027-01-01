@@ -226,6 +226,21 @@ test('answers cut off several times in a row are asked again shorter each time, 
   assert.deepEqual(service.removed, service.analyzed, 'every upload is deleted');
 });
 
+test('only the stretch that was cut off is sent in very short parts, the rest of the recording is not', async () => {
+  const { pieces, truth, totalMs } = synthAudio(conversation(280)); // about 72 minutes
+  // The second part is cut off at 25, 12.5, 6.3 and 3.1 minutes.
+  const service = fakeDiarizer({ status: (request) => (request >= 1 && request <= 4 ? 'incomplete' : 'completed') });
+  const reports = [];
+  const result = await labelSpeakers({ pieces, rate: RATE, diarizer: service, onPart: (r) => reports.push(r) });
+  const lengths = reports.map((r) => r.durationMs);
+  assert.ok(lengths[1] < 2 * MIN, 'the stretch itself');
+  for (const ms of lengths.slice(2, -1)) assert.equal(ms, MIN_PART_MS);
+  assert.ok(lengths.at(-1) <= MIN_PART_MS);
+  assert.ok(service.uploads.length < 20, `${service.uploads.length} requests`);
+  assert.deepEqual(uncovered(result.words, truth), []);
+  assert.ok(result.words.at(-1).endMs > totalMs - 1000);
+});
+
 test('an answer still cut off at the shortest length is an error, after a bounded number of requests', async () => {
   const { pieces, totalMs } = synthAudio(conversation(80));
   const service = fakeDiarizer({ status: () => 'incomplete' });

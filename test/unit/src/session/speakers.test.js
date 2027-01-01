@@ -913,7 +913,12 @@ test('a whole answer or one without labels leaves the length; a cut-off answer h
   );
   assert.equal(nextPartMax(20 * MIN, { reason: 'none', sentMs, takenMs: 0 }), 20 * MIN);
   assert.equal(nextPartMax(PART_MAX_MS, { reason: 'incomplete', sentMs }), 10 * MIN);
-  assert.equal(nextPartMax(PART_MAX_MS, { reason: 'incomplete', sentMs: 2 * MIN }), OVERLAP_MS + MIN_STEP_MS);
+  assert.equal(
+    nextPartMax(PART_MAX_MS, { reason: 'incomplete', sentMs: 2 * MIN }),
+    MIN_PART_MS,
+    'only the part cut off is made shorter than that',
+  );
+  assert.equal(nextPartMax(2 * MIN, { reason: 'incomplete', sentMs: 2 * MIN }), 2 * MIN, 'never longer than before');
   // The shorter cut of a part asked again is the same half, and moves on too.
   assert.equal(halfCut(sentMs), 10 * MIN);
   assert.equal(halfCut(MIN), OVERLAP_MS + MIN_STEP_MS);
