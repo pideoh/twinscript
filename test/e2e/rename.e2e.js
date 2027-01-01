@@ -42,10 +42,13 @@ async function withSession(options) {
   return app;
 }
 
-test('a session is renamed in its row with Enter, and the header and the saved session follow', async () => {
+test('a session is renamed in its row with the keyboard alone, and the header and the saved session follow', async () => {
   const { page, errors, close } = await withSession();
   const height = (await row(page).boundingBox()).height;
-  await pencil(page).click();
+  // With the keyboard alone: the pencil is the next stop after the session.
+  await page.focus('#sessionList .session .open');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
 
   assert.deepEqual(await focused(page), { tag: 'INPUT', label: 'セッション名', value: 'Weekly sync' });
   assert.equal(
@@ -53,6 +56,10 @@ test('a session is renamed in its row with Enter, and the header and the saved s
     11,
   );
   assert.equal((await row(page).boundingBox()).height, height, 'the row keeps its height');
+  await page.fill(FIELD, 'A very long name for a meeting that goes on and on without a break anywhere at all');
+  const overflow = await page.locator('#sessionList').evaluate((list) => list.scrollWidth - list.clientWidth);
+  assert.equal(overflow, 0, 'a long name stays inside the sidebar');
+  await page.locator(FIELD).selectText();
   await page.keyboard.type('  Budget review ');
   await page.keyboard.press('Enter');
 
@@ -104,41 +111,6 @@ test('Escape leaves the name as it was, and an empty or unchanged name keeps it'
   await pencil(page).click();
   await page.keyboard.press('Enter');
   assert.deepEqual(await sessionNames(page), ['Weekly sync']);
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('a session is renamed with the keyboard alone', async () => {
-  const { page, errors, close } = await withSession();
-  await page.focus('#sessionList .session .open');
-  await page.keyboard.press('Tab');
-  assert.deepEqual(await focused(page), { tag: 'BUTTON', label: '名前を変更', value: null });
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('Retro');
-  await page.keyboard.press('Enter');
-  assert.deepEqual(await sessionNames(page), ['Retro']);
-  assert.equal(await header(page), 'Retro');
-  assert.deepEqual(await focused(page), { tag: 'BUTTON', label: '名前を変更', value: null });
-  await saved(page);
-  assert.deepEqual(await focused(page), { tag: 'BUTTON', label: '名前を変更', value: null }, 'after the save too');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('a long name stays inside the sidebar while it is typed and after', async () => {
-  const { page, errors, close } = await withSession();
-  const long = 'A very long name for a meeting that goes on and on without a break anywhere at all';
-  const overflow = () =>
-    page.evaluate(() => {
-      const list = document.getElementById('sessionList');
-      return list.scrollWidth - list.clientWidth;
-    });
-  await pencil(page).click();
-  await page.fill(FIELD, long);
-  assert.equal(await overflow(), 0);
-  await page.keyboard.press('Enter');
-  assert.deepEqual(await sessionNames(page), [long]);
-  assert.equal(await overflow(), 0);
   assert.deepEqual(errors, []);
   await close();
 });

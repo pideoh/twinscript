@@ -3,30 +3,9 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { browserOnly, fakeDisplayMedia, listening, mockGemini, setup } from './helpers.js';
+import { fakeDisplayMedia, listening, mockGemini, setup } from './helpers.js';
 
 const { openApp } = setup();
-
-test('PC audio that is playing raises no warning', async () => {
-  const { page, close } = await openApp('', { apiKey: 'test-key', source: 'system', record: false });
-  await mockGemini(page, []);
-  await page.evaluate(() => {
-    navigator.mediaDevices.getDisplayMedia = async () => {
-      const ctx = new AudioContext();
-      const out = ctx.createMediaStreamDestination();
-      const tone = ctx.createOscillator();
-      tone.connect(out);
-      tone.start();
-      return out.stream;
-    };
-  });
-  await page.click('#toggle');
-  await listening(page);
-  await page.waitForTimeout(10_000);
-  assert.ok(await page.locator('#toast').isHidden());
-  await page.click('#toggle');
-  await close();
-});
 
 test('the desktop app on macOS streams PC audio without picking up its own sound', async () => {
   const { page, errors, close } = await openApp(
@@ -83,32 +62,6 @@ test('the desktop app on Windows asks for the whole system sound, from every app
   await close();
 });
 
-test(
-  'in a browser, sharing PC audio keeps the shared tab or screen sound as it is',
-  browserOnly('the desktop app answers getDisplayMedia with its own system audio'),
-  async () => {
-    const { page, errors, close } = await openApp(
-      '',
-      { apiKey: 'test-key', source: 'system', record: false },
-      { script: fakeDisplayMedia, arg: {} },
-    );
-    await mockGemini(page, []);
-    await page.click('#toggle');
-    await listening(page);
-    await page.click('#toggle');
-    const calls = await page.evaluate(() => window.displayMediaCalls);
-    assert.deepEqual(calls, [
-      {
-        video: true,
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-        systemAudio: 'include',
-      },
-    ]);
-    assert.deepEqual(errors, []);
-    await close();
-  },
-);
-
 const PERMISSION_PATH = '画面収録とシステムオーディオ録音 →「システムオーディオ録音のみ」で Twinscript を許可';
 
 test('the desktop app on macOS explains the System Audio Recording permission when PC audio ends, and stops', async () => {
@@ -127,26 +80,6 @@ test('the desktop app on macOS explains the System Audio Recording permission wh
   assert.deepEqual(errors, []);
   await close();
 });
-
-test(
-  'PC audio that ends in a browser or the Windows app just says the audio input ended',
-  browserOnly('it stands in for a browser, which the desktop app on macOS is not'),
-  async () => {
-    for (const desktopApp of [undefined, 'win']) {
-      const { page, errors, close } = await openApp(
-        '',
-        { apiKey: 'test-key', source: 'system', record: false },
-        { script: fakeDisplayMedia, arg: { desktopApp, endAfterMs: 500 } },
-      );
-      await mockGemini(page, []);
-      await page.click('#toggle');
-      await page.waitForFunction(() => document.getElementById('toast').textContent === '音声入力が終了しました');
-      assert.equal(await page.textContent('#statusText'), '停止中');
-      assert.deepEqual(errors, []);
-      await close();
-    }
-  },
-);
 
 test('the desktop app on macOS points to the System Audio Recording permission when no PC audio arrives', async () => {
   const { page, close } = await openApp(

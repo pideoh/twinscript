@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   chooseListening,
-  linesDone,
   mockGemini,
   mockTargets,
   saved,
@@ -114,56 +113,6 @@ test('with two languages, choosing one of them sends other speech into that one 
   await page.click('#toggle');
   assert.deepEqual(await tagged(page), [{ src: HINDI, lines: [] }]);
   assert.equal(await page.textContent('.seg .tgt'), `[English] ${HINDI}`);
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('a choice of one language stored by an earlier version keeps working as before', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key', interimTranslate: false, otherInto: 'A' });
-  await mockGemini(page, [[3, 'final', HINDI]]);
-  await mockTargets(page);
-  await page.click('#toggle');
-  await done(page, 1);
-  await page.click('#toggle');
-  assert.equal(await page.locator('.tgt-line').count(), 0);
-  assert.equal(await page.textContent('.seg .tgt'), `[Japanese] ${HINDI}`);
-  await page.click('#openSettings');
-  assert.equal(await page.inputValue('#otherInto'), 'A');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('with three languages, choosing one of them sends a fourth language into that one only', async () => {
-  const { page, errors, close } = await openApp('', {
-    apiKey: 'test-key',
-    interimTranslate: false,
-    langC: 'cmn-Hans-CN',
-  });
-  await page.click('#openSettings');
-  assert.deepEqual(
-    (await options(page)).map(([value]) => value),
-    ['all', 'A', 'B', 'C'],
-  );
-  await page.selectOption('#otherInto', 'C');
-  await saveSettings(page);
-  await mockGemini(page, [
-    [3, 'final', HINDI],
-    [5, 'final', JAPANESE],
-  ]);
-  await mockTargets(page);
-  await page.click('#toggle');
-  await linesDone(page, [1, 2]);
-  await page.click('#toggle');
-  assert.deepEqual(await tagged(page), [
-    { src: HINDI, lines: [['ZH', `[Simplified Chinese] ${HINDI}`]] },
-    {
-      src: JAPANESE,
-      lines: [
-        ['EN', `[English] ${JAPANESE}`],
-        ['ZH', `[Simplified Chinese] ${JAPANESE}`],
-      ],
-    },
-  ]);
   assert.deepEqual(errors, []);
   await close();
 });

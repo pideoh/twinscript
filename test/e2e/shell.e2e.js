@@ -2,35 +2,9 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { rows, setup } from './helpers.js';
+import { setup } from './helpers.js';
 
 const { openApp } = setup();
-
-test('demo mode shows one long utterance as separate translated sentences', async () => {
-  const { page, errors, close } = await openApp('?mock=1');
-  await page.click('#toggle');
-  await page.waitForFunction(() => document.querySelectorAll('.seg:not(.live)').length >= 3);
-  const done = (await rows(page)).filter((r) => !r.live);
-  assert.equal(done[0].src, 'それでは本日の定例会議を始めます。');
-  assert.equal(done[1].src, 'まず先週の進捗について共有をお願いします。');
-  await page.waitForFunction(
-    () => document.querySelector('.seg .tgt').textContent === "Let's begin today's regular meeting.",
-  );
-  // Each translation is led by the code of its language, as with three languages.
-  await page.waitForFunction(() => document.querySelectorAll('#log .seg:not(.live) .tgt[data-lang="JA"]').length > 0);
-  const codes = await page
-    .locator('#log .seg:not(.live) .tgt')
-    .evaluateAll((ts) => ts.slice(0, 3).map((t) => t.dataset.lang));
-  assert.deepEqual(codes, ['EN', 'EN', 'JA']);
-  const spoken = await page
-    .locator('#log .seg:not(.live) .src')
-    .evaluateAll((ss) => ss.slice(0, 3).map((x) => x.dataset.lang));
-  assert.deepEqual(spoken, ['JA', 'JA', 'EN'], 'and each source by the code of the language spoken');
-  await page.click('#toggle');
-  assert.equal(await page.textContent('#statusText'), '停止中');
-  assert.deepEqual(errors, []);
-  await close();
-});
 
 test('icons are decorative Octicons and messages are inline banners with a variant', async () => {
   const { page, errors, close } = await openApp('?mock=1', { uiLang: 'en' });

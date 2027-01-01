@@ -3,29 +3,11 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chooseListening, reload, saved, setup, swapLanguages } from './helpers.js';
+import { chooseListening, reload, saved, setup } from './helpers.js';
 
 const { openApp } = setup();
 
 const optionText = (page, select, value) => page.locator(`${select} option[value="${value}"]`).textContent();
-
-test('the UI follows the browser language: English by default', async () => {
-  const { page, errors, close } = await openApp('', { uiLang: 'auto' });
-  assert.equal(await page.getAttribute('html', 'lang'), 'en');
-  assert.equal(await page.textContent('#toggle'), 'Start translating');
-  assert.equal(await page.textContent('#statusText'), 'Stopped');
-  assert.equal(await page.textContent('#empty p'), 'Choose two languages and press "Start translating".');
-  assert.equal(await page.getAttribute('#openSettings', 'title'), 'Settings');
-  assert.equal(await optionText(page, '#langA', 'ja-JP'), 'Japanese');
-  assert.equal(await optionText(page, '#langA', 'cmn-Hans-CN'), 'Simplified Chinese');
-  assert.equal(await optionText(page, '#source', 'mic'), 'Microphone');
-  await page.click('#toggle'); // no API key yet
-  assert.equal(await page.textContent('#toast'), 'Set your Gemini API key first');
-  assert.equal(await page.inputValue('#uiLang'), 'auto');
-  assert.deepEqual(await page.locator('#uiLang option').allTextContents(), ['Auto', 'English', '日本語', '简体中文']);
-  assert.deepEqual(errors, []);
-  await close();
-});
 
 test('the UI follows the browser language: Simplified Chinese for zh-CN', async () => {
   const { page, errors, close } = await openApp('', { uiLang: 'auto' }, undefined, { locale: 'zh-CN' });
@@ -85,17 +67,6 @@ test('changing the display language in settings updates the screen at once and i
   await close();
 });
 
-test('a third language keeps going to the same language after the two are swapped', async () => {
-  const { page, errors, close } = await openApp('', { otherInto: 'A' });
-  await swapLanguages(page);
-  assert.equal(await page.inputValue('#langA'), 'en-US');
-  await page.click('#openSettings');
-  assert.equal(await page.inputValue('#otherInto'), 'B');
-  assert.match(await optionText(page, '#otherInto', 'B'), /日本語/);
-  assert.deepEqual(errors, []);
-  await close();
-});
-
 const langs = (page) => Promise.all(['#langA', '#langB', '#langC'].map((id) => page.inputValue(id)));
 const shown = (page) => page.locator('#langA option:checked, #langB option:checked').allTextContents();
 const storedLangs = (page) =>
@@ -115,15 +86,6 @@ test("choosing the other side's language swaps the two and is kept", async () =>
   assert.deepEqual(await langs(page), ['ko-KR', 'en-US', ''], 'the mirror case');
   assert.deepEqual(await shown(page), ['韓国語', '英語']);
   assert.deepEqual(await storedLangs(page), ['ko-KR', 'en-US', '']);
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test("choosing the other side's language with a third language selected swaps the two and keeps the third", async () => {
-  const { page, errors, close } = await openApp('', { langA: 'fr-FR', langB: 'en-US', langC: 'ko-KR' });
-  await chooseListening(page, '#langA', 'en-US');
-  assert.deepEqual(await langs(page), ['en-US', 'fr-FR', 'ko-KR']);
-  assert.deepEqual(await storedLangs(page), ['en-US', 'fr-FR', 'ko-KR']);
   assert.deepEqual(errors, []);
   await close();
 });

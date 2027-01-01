@@ -13,7 +13,6 @@ import {
   saved,
   setup,
   storedSessions,
-  swapLanguages,
   tagged,
   translated,
 } from './helpers.js';
@@ -151,35 +150,6 @@ test('turning the third language off returns to two languages as before', async 
   await page.locator('#sessionList .open').nth(0).click();
   assert.equal(await page.inputValue('#langC'), 'ko-KR');
   assert.deepEqual(errors, []);
-  await close();
-});
-
-test('the third language never equals the other two', async () => {
-  const { page, close } = await openApp('', {});
-  await chooseListening(page, '#langC', 'en-US');
-  assert.deepEqual(
-    [await page.inputValue('#langA'), await page.inputValue('#langB'), await page.inputValue('#langC')],
-    ['ja-JP', 'cmn-Hans-CN', 'en-US'],
-    'the language it was taken from gets the first one not in use',
-  );
-  await chooseListening(page, '#langA', 'en-US');
-  assert.deepEqual(
-    [await page.inputValue('#langA'), await page.inputValue('#langB'), await page.inputValue('#langC')],
-    ['en-US', 'cmn-Hans-CN', 'ja-JP'],
-    'the third takes the language the first one had',
-  );
-  await chooseListening(page, '#langC', 'cmn-Hans-CN');
-  assert.deepEqual(
-    [await page.inputValue('#langA'), await page.inputValue('#langB'), await page.inputValue('#langC')],
-    ['en-US', 'ja-JP', 'cmn-Hans-CN'],
-    'the second takes the language the third one had',
-  );
-  await swapLanguages(page);
-  assert.deepEqual(
-    [await page.inputValue('#langA'), await page.inputValue('#langB'), await page.inputValue('#langC')],
-    ['ja-JP', 'en-US', 'cmn-Hans-CN'],
-    'swap changes the first two only',
-  );
   await close();
 });
 

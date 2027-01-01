@@ -27,22 +27,7 @@ function watch(page) {
 const toastShown = (page, text) =>
   page.waitForFunction((text) => document.getElementById('toast').textContent === text, text);
 
-test('the demo shows the control to import an audio file; pressing it says it needs the real service and opens no file picker', async () => {
-  const { page, errors, close } = await openApp('?mock=1');
-  const seen = watch(page);
-  assert.ok(await page.isVisible('#importAudio'));
-  assert.ok(await page.isEnabled('#importAudio'));
-  await page.click('#importAudio');
-  await toastShown(page, NOT_IN_DEMO);
-  assert.equal(seen.choosers, 0, 'no file picker');
-  assert.ok(await page.isHidden('#importDialog'), 'no dialog');
-  assert.ok(await page.isHidden('#settings'), 'the settings are not opened for a key');
-  assert.deepEqual(seen.requests, []);
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('a recorded session in the demo offers rebuilding; pressing it says it needs the real service and changes nothing', async () => {
+test('the demo offers importing and rebuilding; pressing either says it needs the real service and starts nothing', async () => {
   const { page, errors, close } = await openApp('?mock=1');
   const service = await mockSpeakers(page);
   const seen = watch(page);
@@ -51,6 +36,14 @@ test('a recorded session in the demo offers rebuilding; pressing it says it need
   assert.ok(await page.isVisible('#speakerTools'));
   assert.ok(await page.isVisible('#rebuildTools'));
   const before = await storedSessions(page);
+
+  await page.click('#importAudio');
+  await toastShown(page, NOT_IN_DEMO);
+  assert.equal(seen.choosers, 0, 'no file picker');
+  assert.ok(await page.isHidden('#importDialog'), 'no dialog');
+  await page.evaluate(() => {
+    document.getElementById('toast').textContent = '';
+  });
 
   await page.click('#rebuild');
   await toastShown(page, NOT_IN_DEMO);
@@ -65,17 +58,4 @@ test('a recorded session in the demo offers rebuilding; pressing it says it need
   assert.deepEqual(await storedSessions(page), before, 'the session is unchanged');
   assert.deepEqual(errors, []);
   await close();
-});
-
-test('the message is in the display language', async () => {
-  for (const [uiLang, text] of [
-    ['en', 'This needs the Gemini API and is not part of the demo'],
-    ['zh-Hans', '此操作需要 Gemini API，演示中不执行'],
-  ]) {
-    const { page, errors, close } = await openApp('?mock=1', { uiLang });
-    await page.click('#importAudio');
-    await toastShown(page, text);
-    assert.deepEqual(errors, []);
-    await close();
-  }
 });

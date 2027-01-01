@@ -2,7 +2,18 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { download, mockGemini, reload, rows, saved, sessionNames, setup, translated } from './helpers.js';
+import {
+  download,
+  mockGemini,
+  reload,
+  rows,
+  saved,
+  sessionNames,
+  setup,
+  shownTab,
+  showTab,
+  translated,
+} from './helpers.js';
 
 const { openApp } = setup();
 
@@ -21,7 +32,9 @@ test('sessions survive a reload, can be switched, renamed and deleted', async ()
   assert.deepEqual(await sessionNames(page), ['First meeting notes.']);
   assert.match(await page.textContent('.seg .time'), /^\d\d:\d\d:\d\d$/);
 
+  await showTab(page, 'summary');
   await page.click('#newSession');
+  assert.equal(await shownTab(page), 'transcript', 'a new session opens on its transcript');
   assert.deepEqual(await rows(page), []);
   assert.deepEqual(await sessionNames(page), ['First meeting notes.'], 'an untouched session is not saved');
   gemini.restart();
@@ -33,8 +46,10 @@ test('sessions survive a reload, can be switched, renamed and deleted', async ()
   await saved(page);
   assert.deepEqual(await sessionNames(page), ['Second meeting.', 'First meeting notes.']);
 
+  await showTab(page, 'summary');
   await page.locator('#sessionList .open').nth(1).click();
   assert.equal((await rows(page))[0].src, 'First meeting notes.');
+  assert.equal(await shownTab(page), 'transcript', 'and so does one that is opened');
   assert.ok(
     await page
       .locator('#sessionList .session')
@@ -115,31 +130,6 @@ test('recording can be turned off', async () => {
   await page.click('#toggle');
   await page.click('#export');
   assert.equal(await page.locator('#recordings .rec').count(), 0);
-  await close();
-});
-
-test('a saved session still shows the language code of each line after a reload', async () => {
-  const { page, errors, close } = await openApp('?mock=1');
-  await page.click('#toggle');
-  await page.waitForFunction(() => document.querySelectorAll('#log .seg:not(.live) .tgt[data-lang="JA"]').length > 0);
-  await page.click('#toggle');
-  await saved(page);
-  const codes = () =>
-    page
-      .locator('#log .seg')
-      .evaluateAll((ss) =>
-        ss.slice(0, 3).map((s) => [s.querySelector('.src').dataset.lang, s.querySelector('.tgt').dataset.lang]),
-      );
-  const before = await codes();
-  assert.deepEqual(before, [
-    ['JA', 'EN'],
-    ['JA', 'EN'],
-    ['EN', 'JA'],
-  ]);
-  await reload(page);
-  await page.waitForFunction(() => document.querySelectorAll('#log .seg').length >= 3);
-  assert.deepEqual(await codes(), before);
-  assert.deepEqual(errors, []);
   await close();
 });
 

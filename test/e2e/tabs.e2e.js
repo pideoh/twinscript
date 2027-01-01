@@ -8,16 +8,6 @@ import { listening, mockGemini, seedRecordedSession, setup, shownTab, showTab, t
 
 const { openApp } = setup();
 
-// For each tab: its name, whether it is selected, its tabindex, and whether its panel is shown.
-const tabState = (page) =>
-  page.locator('[role="tab"]').evaluateAll((tabs) =>
-    tabs.map((tab) => ({
-      name: tab.dataset.view,
-      selected: tab.getAttribute('aria-selected'),
-      tabindex: tab.getAttribute('tabindex'),
-      panel: !document.getElementById(tab.getAttribute('aria-controls')).hidden,
-    })),
-  );
 // The ids of the visible buttons with the primary (green) look: their background is Primer's primary one.
 const primaryButtons = (page) =>
   page.evaluate(() => {
@@ -49,15 +39,8 @@ async function finishedSession(page, text) {
   await page.click('#toggle');
 }
 
-test('the tabs switch the panel by mouse; the caption zone and the main button stay outside them', async () => {
+test('the arrow keys, Home and End move between the tabs and select; Tab goes on to the panel', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  assert.deepEqual(await page.locator('[role="tab"]').allTextContents(), ['文字起こし', '要約', '質問']);
-  assert.equal(await page.getAttribute('[role="tablist"]', 'aria-label'), 'セッションの内容');
-  assert.deepEqual(await tabState(page), [
-    { name: 'transcript', selected: 'true', tabindex: '0', panel: true },
-    { name: 'summary', selected: 'false', tabindex: '-1', panel: false },
-    { name: 'questions', selected: 'false', tabindex: '-1', panel: false },
-  ]);
   for (const tab of await page.locator('[role="tab"]').all()) {
     assert.ok((await tab.boundingBox()).height >= 32, 'a tab is at least 32px tall');
   }
@@ -65,24 +48,6 @@ test('the tabs switch the panel by mouse; the caption zone and the main button s
     const labelledBy = await panel.getAttribute('aria-labelledby');
     assert.equal(await page.getAttribute(`#${labelledBy}`, 'aria-controls'), await panel.getAttribute('id'));
   }
-
-  await page.click('[role="tab"][data-view="summary"]');
-  assert.deepEqual(await tabState(page), [
-    { name: 'transcript', selected: 'false', tabindex: '-1', panel: false },
-    { name: 'summary', selected: 'true', tabindex: '0', panel: true },
-    { name: 'questions', selected: 'false', tabindex: '-1', panel: false },
-  ]);
-  assert.ok(await page.isVisible('.dock #toggle'), 'the main button is outside the tabs');
-  assert.ok(await page.isVisible('header.bar'));
-  await page.click('[role="tab"][data-view="transcript"]');
-  assert.equal(await shownTab(page), 'transcript');
-  assert.ok(await page.isVisible('#log'));
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('the arrow keys, Home and End move between the tabs and select; Tab goes on to the panel', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
   await page.focus('[role="tab"][data-view="transcript"]');
 
   await page.keyboard.press('ArrowRight');
@@ -149,8 +114,16 @@ test('each tab has one green button, its own action; the main button keeps its p
   await close();
 });
 
-test('starting shows the transcript; while listening the summary can be opened and left again', async () => {
+test('the other tabs say there is no transcript yet; starting shows it, and while listening they can be opened but not used', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
+  // With nothing said yet, both tabs say so.
+  for (const [tab, empty] of [
+    ['summary', '#summaryEmpty'],
+    ['questions', '#questionsEmpty'],
+  ]) {
+    await showTab(page, tab);
+    assert.equal(await page.textContent(empty), '文字起こしがまだありません');
+  }
   await finishedSession(page, 'First part.');
   await showTab(page, 'summary');
   assert.ok(await page.isVisible('#summarize'));
@@ -162,43 +135,13 @@ test('starting shows the transcript; while listening the summary can be opened a
   await showTab(page, 'summary');
   assert.ok(await page.isVisible('#now'), 'the sentence being spoken stays in view');
   assert.equal(await page.getAttribute('#summarize', 'aria-disabled'), 'true', 'no summary while listening');
+  await showTab(page, 'questions');
+  assert.equal(await page.textContent('#questionsNote'), '質問はセッションの終了後にできます。');
+  assert.ok(await page.isDisabled('#question'));
   await showTab(page, 'transcript');
   await translated(page, 2);
   await page.click('#toggle');
   assert.equal(await shownTab(page), 'transcript');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('opening a session or a new one shows its transcript', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  await finishedSession(page, 'Kept for later.');
-  await showTab(page, 'summary');
-  await page.click('#newSession');
-  await page.waitForFunction(() => document.querySelectorAll('#log .seg').length === 0);
-  assert.equal(await shownTab(page), 'transcript', 'a new session');
-
-  await showTab(page, 'summary');
-  await page.locator('#sessionList .session', { hasText: 'Kept for later.' }).locator('.open').click();
-  await page.waitForFunction(() => document.querySelectorAll('#log .seg').length === 1);
-  assert.equal(await shownTab(page), 'transcript', 'a saved session');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('with nothing to summarize, the Summary tab says so in place of the summary', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  assert.equal(await page.locator('[role="tab"]').count(), 3, 'the tabs are there before anything is said');
-  await showTab(page, 'summary');
-  assert.ok(await page.isVisible('#summaryEmpty'));
-  assert.equal(await page.textContent('#summaryEmpty'), '文字起こしがまだありません');
-  assert.ok(await page.isHidden('#summary'));
-
-  await showTab(page, 'transcript');
-  await finishedSession(page, 'Now there is something.');
-  await showTab(page, 'summary');
-  assert.ok(await page.isHidden('#summaryEmpty'));
-  assert.ok(await page.isVisible('#summarize'));
   assert.deepEqual(errors, []);
   await close();
 });

@@ -41,8 +41,7 @@ kept in the helpers, so a test reads the same for both:
   `window.__e2eStandIn` (`e2e/helpers/bridge.js`): in Chrome it becomes the bridge, in the desktop app
   the main process answers the real bridge's calls from it. Without one, the desktop app's API key
   store is kept in memory, so the system keychain is never asked.
-- `browserOnly(why)` and `desktopOnly(why)` skip a test of what only one of them has, with the reason
-  in the output.
+- `desktopOnly(why)` skips a test in Chrome of what only the desktop app has, with the reason in the output.
 
 ## Where a new test goes
 

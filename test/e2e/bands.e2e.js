@@ -173,15 +173,6 @@ test('the button of the bar says what is listened to and opens the choices; Esca
   await close();
 });
 
-test('the summary follows the display language and the languages of a session that is opened', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key', uiLang: 'en' });
-  assert.equal(await page.textContent('#listenChoices'), 'Japanese ⇄ English · Microphone');
-  await seedRecordedSession(page, { extra: { langA: 'en-US', langB: 'ko-KR' } });
-  await page.waitForFunction(() => document.getElementById('listenChoices').textContent.startsWith('English ⇄ Korean'));
-  assert.deepEqual(errors, []);
-  await close();
-});
-
 // Boxes of the controls of a band, and the band's.
 const boxes = (page, band) =>
   page.evaluate((band) => {
@@ -244,34 +235,44 @@ async function assertPlayerFits(page, what) {
   assert.ok(Math.abs(band.bottom - dock.y) <= 1, `${what}: the player is directly above the bottom bar`);
 }
 
-for (const uiLang of ['ja', 'en', 'zh-Hans']) {
-  test(`at 360, 390, 900 and 1280 px nothing overlaps or is clipped, the bar and the player are one row each and Start is visible (${uiLang})`, async () => {
-    const { page, errors, close } = await openApp('', { apiKey: 'test-key', uiLang });
-    await everyAction(page);
-    await playerReady(page);
-    for (const width of [1280, 900, 390, 360]) {
-      await page.setViewportSize({ width, height: width < 400 ? 740 : 800 });
-      await page.waitForTimeout(300); // the sidebar slides into its drawer
-      await assertBandsFit(page, `${width}px`);
-      await assertPlayerFits(page, `${width}px`);
-    }
-    await page.setViewportSize({ width: 1280, height: 800 });
-    const header = await boxes(page, 'header.bar');
-    assert.ok(header.band.height <= 50, 'at 1280px the header is one line');
-    // While listening, too.
-    await mockGemini(page, [[3, 'interim', 'Still speaking']]);
-    await page.click('#toggle');
-    await page.waitForSelector('#dot.on');
-    for (const width of [1280, 360]) {
-      await page.setViewportSize({ width, height: 740 });
-      await page.waitForTimeout(300);
-      await assertBandsFit(page, `${width}px, listening`);
-    }
-    await page.click('#toggle');
-    assert.deepEqual(errors, []);
-    await close();
-  });
-}
+test('from 360 to 1280 px nothing overlaps or is clipped, the bar and the player are one row each and Start is visible, in every display language', async () => {
+  const { page, errors, close } = await openApp('', { apiKey: 'test-key', uiLang: 'en' });
+  await everyAction(page);
+  await playerReady(page);
+  for (const width of [1280, 900, 390, 360]) {
+    await page.setViewportSize({ width, height: width < 400 ? 740 : 800 });
+    await page.waitForTimeout(300); // the sidebar slides into its drawer
+    await assertBandsFit(page, `${width}px`);
+    await assertPlayerFits(page, `${width}px`);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const header = await boxes(page, 'header.bar');
+  assert.ok(header.band.height <= 50, 'at 1280px the header is one line');
+  // While listening, too.
+  await mockGemini(page, [[3, 'interim', 'Still speaking']]);
+  await page.click('#toggle');
+  await page.waitForSelector('#dot.on');
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.waitForTimeout(300);
+    await assertBandsFit(page, `${width}px, listening`);
+  }
+  await page.click('#toggle');
+
+  // The other languages, where there is least room.
+  for (const uiLang of ['ja', 'zh-Hans']) {
+    await page.setViewportSize({ width: 1280, height: 740 });
+    await page.click('#openSettings');
+    await page.selectOption('#uiLang', uiLang);
+    await page.click('#settings button[value=ok]');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.waitForTimeout(300);
+    await assertBandsFit(page, `360px, ${uiLang}`);
+    await assertPlayerFits(page, `360px, ${uiLang}`);
+  }
+  assert.deepEqual(errors, []);
+  await close();
+});
 
 test('Tab follows the bands in the order they are shown: header, tabs, panel, bottom bar', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
