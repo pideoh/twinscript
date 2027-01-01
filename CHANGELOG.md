@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/pideoh/twinscript/compare/v0.23.0...v0.24.0) (2027-01-01)
+
+
+### Features
+
+* use the app without translation ([#261](https://github.com/pideoh/twinscript/issues/261)) ([b9ec55a](https://github.com/pideoh/twinscript/commit/b9ec55ac620cb30e18c6252f0e34966a1479bd49))
+
 ## [0.23.0](https://github.com/pideoh/twinscript/compare/v0.22.0...v0.23.0) (2026-12-19)
 
 
