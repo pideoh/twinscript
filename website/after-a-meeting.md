@@ -90,7 +90,8 @@ they first speak. Only sessions with a recording can be labeled.
 - The model's answer for a part can stop before the end of its speech, or give speakers only for its beginning. The
   answer is then used as far as it goes, and the rest of the recording is sent again from there. A part that comes
   back with no speakers at all is asked once more with a different cut; if it still has none, its words are kept
-  without a speaker. At most three such requests are made in a row before a part is taken as it came.
+  without a speaker. At most three such requests are made in a row before a part is taken as it came. When the service
+  cuts an answer off, the part is sent again at half the length, and halved again if needed.
 - Labeling again replaces the labels, names and corrections, after asking. Lines given to a speaker you added keep
   that speaker.
 

@@ -40,7 +40,9 @@
 // parts were taken to about 6 minutes, 15-minute parts were whole). So the longest part sent is
 // one current maximum (nextPartMax): it starts at PART_MAX_MS and only shrinks, to half of what was
 // sent after an answer that is cut off, and to SHORT_ANSWER_FACTOR times what was taken after an
-// answer gone on from (not below MIN_PART_MS); later parts keep it.
+// answer gone on from (not below MIN_PART_MS); later parts keep it. Several answers in a row can be
+// cut off for the same start (measured: at 25 and at 12.5 minutes), so a part is halved as often as
+// that makes it shorter.
 //
 // Words keep their text (in memory only), so the same pass can also make a new transcript
 // (src/session/recording-transcript.js). A word the model gave no speaker is kept with no label: it

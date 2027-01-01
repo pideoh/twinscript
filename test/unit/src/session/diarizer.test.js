@@ -212,12 +212,39 @@ test('a cut-off answer is tried once more with a shorter part, and the rest foll
   assert.equal(result.speakers.length, 2);
 });
 
-test('a second cut-off answer for the same part is an error', async () => {
-  const { pieces } = synthAudio(conversation(80));
+test('answers cut off several times in a row are asked again shorter each time, and the whole recording is covered', async () => {
+  const { pieces, truth, totalMs } = synthAudio(conversation(160)); // about 41 minutes
+  // The first part comes through; the second is cut off at three lengths in a row.
+  const service = fakeDiarizer({ status: (request) => (request >= 1 && request <= 3 ? 'incomplete' : 'completed') });
+  const reports = [];
+  const result = await labelSpeakers({ pieces, rate: RATE, diarizer: service, onPart: (r) => reports.push(r) });
+  assert.equal(reports[0].durationMs, PART_MAX_MS);
+  const second = totalMs - (PART_MAX_MS - OVERLAP_MS);
+  assert.ok(Math.abs(reports[1].durationMs - second / 8) < 1000, 'half, a quarter, then an eighth of it');
+  assert.deepEqual(uncovered(result.words, truth), []);
+  assert.equal(result.speakers.length, 2);
+  assert.deepEqual(service.removed, service.analyzed, 'every upload is deleted');
+});
+
+test('an answer still cut off at the shortest length is an error, after a bounded number of requests', async () => {
+  const { pieces, totalMs } = synthAudio(conversation(80));
+  const service = fakeDiarizer({ status: () => 'incomplete' });
+  await assert.rejects(labelSpeakers({ pieces, rate: RATE, diarizer: service }), { key: 'error.speakersIncomplete' });
+  const lengths = service.uploads.map((u) => Math.round((u.samples.length * 1000) / RATE));
+  assert.ok(Math.abs(lengths[0] - totalMs) < 1000);
+  assert.equal(lengths.at(-1), OVERLAP_MS + MIN_STEP_MS);
+  lengths.slice(1).forEach((ms, i) => {
+    assert.ok(ms < lengths[i], `${ms} after ${lengths[i]}`);
+  });
+  assert.ok(lengths.length <= 5, `${lengths.length} requests`);
+  assert.deepEqual(service.removed, service.analyzed);
+});
+
+test('a part that is already short is sent once more as it is before a cut-off answer is an error', async () => {
+  const { pieces } = synthAudio(conversation(4));
   const service = fakeDiarizer({ status: () => 'incomplete' });
   await assert.rejects(labelSpeakers({ pieces, rate: RATE, diarizer: service }), { key: 'error.speakersIncomplete' });
   assert.equal(service.uploads.length, 2);
-  assert.deepEqual(service.removed, ['files/f1', 'files/f2']);
 });
 
 test('an answer with another status is an error', async () => {
