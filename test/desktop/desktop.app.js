@@ -1,5 +1,5 @@
-// Smoke test of the desktop app (Electron). Opens real windows, so it needs a display; it is not
-// part of CI. Run with `npm run test:app`.
+// Smoke test of the desktop app (Electron): what only Electron has. Opens real windows, so it needs a
+// display. Run with `npm run test:app`; CI runs it on macOS and Windows.
 
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';

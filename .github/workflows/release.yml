@@ -91,6 +91,14 @@ jobs:
           mkdir "$RUNNER_TEMP/unzipped"
           ditto -x -k dist/*.zip "$RUNNER_TEMP/unzipped"
           node scripts/verify-mac-signature.js "$RUNNER_TEMP/unzipped/Twinscript.app" io.github.pideoh.twinscript
+      # The runners can run one of the two builds of their system; the other has the same files.
+      - name: Start the packaged app (macOS)
+        if: matrix.name == 'mac-arm64'
+        run: PACKAGED_APP="$RUNNER_TEMP/unzipped/Twinscript.app/Contents/MacOS/Twinscript" npm run test:packaged
+      - name: Start the packaged app (Windows)
+        if: matrix.name == 'win-x64'
+        shell: bash
+        run: PACKAGED_APP="$PWD/dist/win-unpacked/Twinscript.exe" npm run test:packaged
       - name: Remove the signing keychain
         if: always() && runner.os == 'macOS'
         run: sh scripts/ci-mac-signing-keychain.sh cleanup
