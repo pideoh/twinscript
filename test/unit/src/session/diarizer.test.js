@@ -20,7 +20,7 @@ import {
   SHORT_ANSWER_FACTOR,
 } from '../../../../src/session/speakers.js';
 import { addTokens, emptyUsage } from '../../../../src/usage/usage.js';
-import { fakeDiarizer, partStartMs, RATE, synthAudio } from '../../../support/speaker-service.js';
+import { fakeDiarizer, partStartMs, RATE, speakersIn, synthAudio } from '../../../support/speaker-service.js';
 
 const KEY = 'placeholder-key'; // never a real key
 const HOST = 'https://generativelanguage.googleapis.com';
@@ -209,7 +209,7 @@ test('a cut-off answer is tried once more with a shorter part, and the rest foll
   assert.ok(Math.abs(lengths[1] - totalMs / 2) < 1000, 'the retry covers half as much');
   assert.equal(service.uploads.length, 4, 'then the rest, in parts of that length with reference clips');
   assert.deepEqual(service.removed, service.analyzed);
-  assert.equal(result.speakers.length, 2);
+  assert.equal(speakersIn(result.words), 2);
 });
 
 test('answers cut off several times in a row are asked again shorter each time, and the whole recording is covered', async () => {
@@ -222,7 +222,7 @@ test('answers cut off several times in a row are asked again shorter each time, 
   const second = totalMs - (PART_MAX_MS - OVERLAP_MS);
   assert.ok(Math.abs(reports[1].durationMs - second / 8) < 1000, 'half, a quarter, then an eighth of it');
   assert.deepEqual(uncovered(result.words, truth), []);
-  assert.equal(result.speakers.length, 2);
+  assert.equal(speakersIn(result.words), 2);
   assert.deepEqual(service.removed, service.analyzed, 'every upload is deleted');
 });
 

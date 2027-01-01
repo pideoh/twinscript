@@ -33,7 +33,7 @@ export function rebuildAnswer({ lines = REBUILT_LINES, status = 'completed' } = 
   };
 }
 
-// The seeded session as it looks after speakers were labelled and the first one named "Aiko", with a
+// The seeded session with two speakers on its lines, the first one named "Aiko", with a
 // summary and an answer made from it a minute before. Returns the session's id.
 export async function seedNamedSession(page) {
   const now = Date.now();

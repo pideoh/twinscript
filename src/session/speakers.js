@@ -688,20 +688,6 @@ export function mergeWords(sofar, next, overlapFromMs, overlapToMs) {
   return [...sofar.filter((w) => mid(w) < cut), ...next.filter((w) => mid(w) >= cut)];
 }
 
-/**
- * The final speakers, numbered by first appearance: { speakers: [{ id, name: '' }], words } where
- * ids are 's1', 's2', … in that order and the words carry them. An empty name means the default
- * one ("Speaker 1", …), shown in the display language.
- */
-export function numberSpeakers(words) {
-  const ids = new Map();
-  for (const w of words) if (w.speaker != null && !ids.has(w.speaker)) ids.set(w.speaker, `s${ids.size + 1}`);
-  return {
-    speakers: [...ids.values()].map((id) => ({ id, name: '' })),
-    words: words.map((w) => ({ ...w, speaker: w.speaker == null ? null : ids.get(w.speaker) })),
-  };
-}
-
 // ---------- segments ----------
 
 /**

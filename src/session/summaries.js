@@ -49,7 +49,8 @@ export const shownSummary = (list, chosenId) => list.find((s) => s.id === chosen
 // Whether the summary shown is out of date: speech was added after it, the speakers were labelled
 // after it, or the transcript was replaced after it (rebuilt from the recording, or put back: see
 // src/session/rebuild.js). `replaced`: the transcript it was made from is not the one shown;
-// `speakersOnly`: only the labels are newer, not the speech.
+// `speakersOnly`: only the labels are newer, not the speech (sessions labelled by a version that could
+// do that on its own).
 export function staleness(sess, shown) {
   const replaced = !!shown && madeBeforeChange(sess, shown.createdAt);
   const relabeled = !!shown && hasLabels(sess) && sess.speakerLabels.madeAt > shown.createdAt;

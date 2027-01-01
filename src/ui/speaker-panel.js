@@ -87,7 +87,6 @@ export function createSpeakerPanel({ els, t, octicon, getCurrent, getRun, markDi
     if (range && (range.session !== sess || running || isRebuilding(range.session))) endRange();
     // In the header; it steps aside while listening.
     els.speakerTools.hidden = running || isRebuilding(sess) || !(hasLabels(sess) || canAdd);
-    els.editSpeakers.hidden = els.speakerTools.hidden;
     // Without labels it shows or hides the speaker column, so that a first speaker can be added.
     if (hasLabels(sess)) els.editSpeakers.removeAttribute('aria-pressed');
     else els.editSpeakers.setAttribute('aria-pressed', String(!!sess && starting === sess));

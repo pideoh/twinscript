@@ -16,7 +16,7 @@ import {
 const t = (key, params) => (params ? `${key} ${JSON.stringify(params)}` : `[${key}]`);
 const labelled = (speakers) => ({ speakerLabels: { speakers, madeAt: 1, uncertain: false, model: 'm' } });
 
-test('only a session whose speakers were labelled shows speakers', () => {
+test('only a session with a list of speakers shows them', () => {
   assert.equal(hasLabels(labelled([])), true);
   assert.equal(hasLabels(labelled([{ id: 's1', name: '' }])), true);
   assert.equal(hasLabels({}), false);

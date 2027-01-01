@@ -14,7 +14,6 @@ import {
   mergeWords,
   nextPart,
   nextPartMax,
-  numberSpeakers,
   OVERLAP_MS,
   PART_MAX_MS,
   partAudio,
@@ -226,8 +225,8 @@ export class GeminiDiarizer {
  * less after an answer cut off or taken short (speakers.js: nextPartMax, with `shortAnswerFactor`).
  * Every upload is deleted, also when a request fails or `signal` aborts. A
  * recording in which no word could be given a speaker is accepted; one without words is an error.
- * Resolves with { speakers: [{ id, name }], words: [{ startMs, endMs, speaker, text, space? }], uncertain },
- * the words in audio time; speaker null: unknown.
+ * Resolves with { words: [{ startMs, endMs, speaker, text, space? }], uncertain }, the words in audio
+ * time; speaker: one id per speaker over the whole recording, null: unknown.
  */
 export async function labelSpeakers({
   pieces,
@@ -381,6 +380,5 @@ export async function labelSpeakers({
     startMs = endMs - overlapMs;
   }
   if (!words.length) throw new MessageError('error.speakersNone');
-  const numbered = numberSpeakers(words);
-  return { speakers: numbered.speakers, words: numbered.words, uncertain };
+  return { words, uncertain };
 }

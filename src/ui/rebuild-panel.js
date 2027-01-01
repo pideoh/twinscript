@@ -270,7 +270,7 @@ export function createRebuildPanel({
 
   return {
     renderTools,
-    // Whether the transcript of `sess` is being rebuilt; with null, whether any is.
-    isRebuilding: (sess) => (sess === null ? !!rebuilding : rebuilding?.session === sess),
+    // Whether the transcript of `sess` is being rebuilt.
+    isRebuilding: (sess) => rebuilding?.session === sess,
   };
 }
