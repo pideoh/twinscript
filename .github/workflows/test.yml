@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # Whether the change can affect the app or its checks (scripts/ci-changes.js says which files are
-  # docs only). When it cannot, the unit tests on other systems, the screen and desktop tests
+  # docs only). When it cannot, the unit tests on Windows, the screen and desktop tests
   # and the coverage are skipped; the commit check, lint and the unit tests on Linux always run.
   changes:
     runs-on: ubuntu-latest
@@ -55,15 +55,12 @@ jobs:
       - run: npm run lint
       - run: npm test
 
-  # The unit tests cover path handling and process rules for the desktop app, which differ by OS.
-  unit-other-os:
+  # The unit tests again where paths and line endings differ. macOS handles both as Linux does, and rules that
+  # differ on it are tested with the system's name passed in.
+  unit-windows:
     needs: changes
     if: needs.changes.outputs.app == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -145,7 +142,7 @@ jobs:
   # skipped (a docs-only change), and fails when one failed or was cancelled. A job skipped as a
   # whole never shows its matrix names, so those cannot be required themselves.
   ci:
-    needs: [changes, test, unit-other-os, e2e-desktop, coverage]
+    needs: [changes, test, unit-windows, e2e-desktop, coverage]
     if: always()
     runs-on: ubuntu-latest
     steps:

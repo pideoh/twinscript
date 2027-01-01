@@ -24,7 +24,7 @@ The product is the desktop app, so the screen tests run against it.
 | --- | --- | --- |
 | Linux | lint, unit and integration | |
 | Windows | unit and integration, all screen tests, desktop | |
-| macOS | unit and integration, the screen tests that depend on the system, desktop | |
+| macOS | the screen tests that depend on the system, desktop | |
 | Chrome | | the screen tests, while developing: fast, and no windows open |
 | The service | | before a release |
 
