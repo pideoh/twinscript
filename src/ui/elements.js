@@ -195,7 +195,6 @@ const IDS = [
   'usageDeleteAll',
   'usageUnpriced',
   'usageNote',
-  'pricesGroup',
   'priceFields',
   'pricesError',
   'pricesReset',

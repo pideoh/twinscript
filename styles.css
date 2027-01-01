@@ -325,11 +325,6 @@ input[type="range"]:focus-visible {
 .btn:active {
   background: var(--button-default-bgColor-active);
 }
-.btn-block {
-  display: flex;
-  width: 100%;
-  justify-content: flex-start;
-}
 /* IconButton, default variant: a square Button around one icon. */
 .btn-icon {
   width: var(--control-medium-size);
