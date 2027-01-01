@@ -28,6 +28,7 @@ import {
 import { transcribeRecording } from '../session/recording-transcript.js';
 import { decodeRecordings } from '../session/speaker-audio.js';
 import { giveRecordingConsent } from '../session/speaker-labels.js';
+import { parseVocabulary } from '../speech/vocabulary.js';
 import { RateLimitError, translatorFor } from '../translation/translator.js';
 import { addTokens, emptyUsage } from '../usage/usage.js';
 import { LANGS } from './langs.js';
@@ -179,6 +180,7 @@ export function createRebuildPanel({
         pieces,
         langs,
         otherInto: settings.otherInto,
+        rules: parseVocabulary(settings.vocabulary).rules,
         diarizer: new GeminiDiarizer({ apiKey }),
         punctuator: new GeminiPunctuator({ apiKey, model: settings.translateModel, onUsage: count('translation') }),
         translator: translatorFor({

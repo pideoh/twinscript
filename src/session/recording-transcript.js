@@ -25,8 +25,13 @@
 // joined with a space, except between two characters of a script written without spaces (Japanese,
 // Chinese) and before closing punctuation; where the model's text tells whether a space follows a
 // word (`space`), that is used instead.
+//
+// The user's replacement rules (src/speech/vocabulary.js) are applied to the text of each line, before
+// it is translated, as they are to what is recognized while listening. A rule whose text falls across
+// two lines does not apply; the words returned beside the lines stay as the model gave them.
 
 import { CJK, findSplit, forcedSplit, MAX_LIVE_CHARS } from '../speech/segmenter.js';
+import { applyReplacements } from '../speech/vocabulary.js';
 import { translateLines } from '../translation/batch.js';
 import { MessageError } from '../ui/message-error.js';
 import { labelSpeakers, MODEL } from './diarizer.js';
@@ -147,6 +152,7 @@ function numberByLines(lines) {
  * Makes a transcript, with translations, from a recording.
  *   pieces: [{ samples: Int16Array at `rate`, elapsedStart, startedAt? }], the recordings in order;
  *   langs: [{ code, name }] (two or three, or one to not translate the lines) and otherInto ('A', 'B', 'C' or 'all') as for translation;
+ *   rules: the replacement rules ([{ from, to }], parseVocabulary);
  *   diarizer: upload / analyze / remove as GeminiDiarizer; punctuator: as GeminiPunctuator (its own
  *   onUsage counts its requests; without one, the words are kept as they came); translator: as
  *   GeminiTranslator (its own onUsage counts the translations); uid(): a new line id; signal:
@@ -166,6 +172,7 @@ export async function transcribeRecording({
   rate = SAMPLE_RATE,
   langs,
   otherInto = 'all',
+  rules = [],
   diarizer,
   punctuator,
   translator,
@@ -213,7 +220,7 @@ export async function transcribeRecording({
       id: uid(),
       ...(at !== undefined && { at }),
       elapsed,
-      src: line.text,
+      src: applyReplacements(line.text, rules),
       tgt: '',
       ...(speaker && { speaker }),
     };
