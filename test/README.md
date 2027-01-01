@@ -9,7 +9,8 @@ The folder says what kind of test a file is.
 | `unit/scripts/` | Tools: modules in `scripts/` (commit check, which changes run the app tests in CI, pricing update, metrics, tuning, macOS signing, browser coverage) | `npm test` |
 | `unit/rules/` | Project rules rather than behavior: translation catalogs (`i18n`), design tokens, content security policy, web features the desktop app does not have, the website's pages and config | `npm test` |
 | `e2e/` | Browser tests with Chrome, a fake microphone and mocked Gemini endpoints; one file per topic, shared setup in `helpers/` | `npm run test:e2e` |
-| `desktop/` | Desktop smoke tests; they open real windows, so they need a display and are not run in CI | `npm run test:app` |
+| `desktop/` | What only Electron has: the preload, the encrypted key, windows, shortcuts. They open real windows, so they need a display. `packaged.js` starts the app as it is packaged, where it is built | `npm run test:app`, `npm run test:packaged` |
+| `service/` | The app's own code against the real Gemini API, before a release; needs an API key and a Mac | `npm run test:service` |
 | `fixtures/` | Data files read by tests (and by `docs/tuning.md`) | |
 | `support/` | Helpers shared by tests that are not tests themselves | |
 

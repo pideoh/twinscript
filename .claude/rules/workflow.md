@@ -36,7 +36,7 @@ Sections 1 to 3 apply to everyone, in a clone of the repository or of a fork. Se
 - Issues and pull requests are on the project board (`gh project item-add 1 --owner pideoh --url <url>`; columns Idea, Next, In progress, Done). Create the missing issue for a change and put it there.
 - A decision that shapes the product or is costly to reverse gets a `decision` issue (context, decision, consequences), written before or with the pull request, which links to it. When a decision changes, a new issue replaces the old one and says so. The issue is closed when the change is merged.
 - A change that has to be tried in the real app: start the `preview-build` workflow on the branch and point to its zips.
-- release-please updates the release pull request after each merge; it is merged when a release is wanted. A wrong changelog line is fixed with a `BEGIN_COMMIT_OVERRIDE` block in the merged pull request's body.
+- release-please updates the release pull request after each merge; it is merged when a release is wanted, after `npm run test:service` has passed on `main` (the real Gemini API; about 25 s and a cent). A wrong changelog line is fixed with a `BEGIN_COMMIT_OVERRIDE` block in the merged pull request's body.
 
 ### A pull request from a fork
 
