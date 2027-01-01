@@ -91,9 +91,9 @@ test('aggregate skips missing values and sums counts; the table has one row per 
   assert.equal(a.updates, 4);
   assert.equal(a.requests, 5);
   assert.equal(a.rateLimited, 1);
-  const table = formatTable([{ label: 'interval 1.5s', summary: a }]).split('\n');
+  const table = formatTable([{ label: '1.5s', summary: a }]).split('\n');
   assert.equal(table.length, 2);
-  assert.match(table[1], /^interval 1\.5s\s+2\s+100\/100\/100\s+500\/500\/600\s+0\.25\/0\.25\/0\.50\s+4\s+4\s+5\s+1$/);
+  assert.match(table[1], /^1\.5s\s+2\s+100\/100\/100\s+500\/500\/600\s+0\.25\/0\.25\/0\.50\s+4\s+4\s+5\s+1$/);
 });
 
 test('the health of a run: failed requests, answer times and sentences that showed a live translation', () => {
@@ -107,9 +107,9 @@ test('the health of a run: failed requests, answer times and sentences that show
   assert.equal(h.liveSentences, 1);
   assert.equal(h.sentences, 3);
   assert.equal(h.answerMs.mean, 1000);
-  assert.deepEqual(formatHealth([{ label: 'carry 1.5s', health: h }]).split('\n'), [
-    'strategy    failed  answer ms mean/med/p90  live  settled  last error',
-    'carry 1.5s  2       1000/600/2000           1/3   0/3      HTTP 400: bad request',
+  assert.deepEqual(formatHealth([{ label: '1.5s', health: h }]).split('\n'), [
+    'interval  failed  answer ms mean/med/p90  live  settled  last error',
+    '1.5s      2       1000/600/2000           1/3   0/3      HTTP 400: bad request',
   ]);
 });
 
@@ -121,8 +121,8 @@ test('the health of a run counts the sentences whose final translation needed no
   ];
   const h = health(sentences, { answerMs: [400] });
   assert.equal(h.settledSentences, 2);
-  assert.deepEqual(formatHealth([{ label: 'settle 1.5s', health: h }]).split('\n'), [
-    'strategy     failed  answer ms mean/med/p90  live  settled  last error',
-    'settle 1.5s  0       400/400/400             3/3   2/3',
+  assert.deepEqual(formatHealth([{ label: '1.5s', health: h }]).split('\n'), [
+    'interval  failed  answer ms mean/med/p90  live  settled  last error',
+    '1.5s      0       400/400/400             3/3   2/3',
   ]);
 });

@@ -21,7 +21,6 @@ import { loadApiKey, saveApiKey } from './storage/secrets.js';
 import { DEFAULTS, loadSettings, selectedLangs, saveSettings as writeSettings } from './storage/settings.js';
 import { store } from './storage/store.js';
 import { createFlow } from './translation/flow.js';
-import { DEFAULT_STRATEGY, strategyNamed } from './translation/pacer.js';
 import { ReadAloud } from './translation/read-aloud.js';
 import { translatorFor } from './translation/translator.js';
 import { createCaptionWindow } from './ui/caption-window.js';
@@ -58,8 +57,6 @@ const DEBUG = new URLSearchParams(location.search).has('debug'); // log raw reco
 // Debug only: the recognizer trace of the last run (src/debug/trace.js), also readable from the console.
 let lastTrace = null;
 if (DEBUG) window.__twinscriptTrace = () => lastTrace;
-// Debug only: ?pacer=<name> picks the pacing strategy of src/translation/pacer.js for this page load.
-const PACER = DEBUG ? strategyNamed(new URLSearchParams(location.search).get('pacer')) : DEFAULT_STRATEGY;
 
 const els = readElements(document);
 
@@ -694,7 +691,6 @@ const flow = createFlow({
   onRateLimit: () => toast(t('toast.rateLimited'), 6000, 'warning'),
   uid,
   elapsedNow,
-  strategy: PACER,
 });
 
 // ---------- startup ----------
