@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.25.0](https://github.com/pideoh/twinscript/compare/v0.24.0...v0.25.0) (2027-01-01)
+
+
+### Features
+
+* apply corrections from settings to transcripts made from a recording ([#273](https://github.com/pideoh/twinscript/issues/273)) ([6fd5f9d](https://github.com/pideoh/twinscript/commit/6fd5f9d714ed4ca49eab022586114ef5391397ed))
+* correct the text of a line after a meeting ([#268](https://github.com/pideoh/twinscript/issues/268)) ([7459051](https://github.com/pideoh/twinscript/commit/7459051a2e07668924770a9c67bbde423688b1d7))
+* estimate the cost of listening from the text recognized ([#277](https://github.com/pideoh/twinscript/issues/277)) ([10338af](https://github.com/pideoh/twinscript/commit/10338af33859966741c2df2e2975bab8cca264f6))
+* make the lines, their speakers and translations from the recording in one action ([#275](https://github.com/pideoh/twinscript/issues/275)) ([678e941](https://github.com/pideoh/twinscript/commit/678e9419be4aa4309d21657c85340636e61d839f))
+
+
+### Bug Fixes
+
+* do not keep an import that was cancelled as its last line was translated ([#278](https://github.com/pideoh/twinscript/issues/278)) ([d033025](https://github.com/pideoh/twinscript/commit/d033025d39b08b627b5664fd626b1b607962ca0c))
+* finish a long recording when several answers in a row are cut off ([#270](https://github.com/pideoh/twinscript/issues/270)) ([d76323a](https://github.com/pideoh/twinscript/commit/d76323a23c60b22e7e52f8f4ec2c34fe325bc8cf))
+* send only the stretch that was cut off in very short parts ([#272](https://github.com/pideoh/twinscript/issues/272)) ([a246e1d](https://github.com/pideoh/twinscript/commit/a246e1ded1b93c52473dab16e160907f9fa03266))
+
 ## [0.24.0](https://github.com/pideoh/twinscript/compare/v0.23.0...v0.24.0) (2027-01-01)
 
 
