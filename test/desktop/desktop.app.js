@@ -1,15 +1,16 @@
-// Smoke test of the desktop app (Electron). Opens real windows, so it needs a display; it is not
-// part of CI. Run with `npm run test:app`.
+// Smoke test of the desktop app (Electron): what only Electron has. Opens real windows, so it needs a
+// display. Run with `npm run test:app`; CI runs it on macOS and Windows.
 
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright-core';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+// Without the trailing separator, which breaks the command line on Windows (see test/e2e/helpers/desktop.js).
+const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 let app, profile;
 
 before(async () => {

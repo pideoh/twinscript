@@ -39,6 +39,7 @@ npm run test:e2e   # browser tests (needs Chrome); the Gemini API is mocked
 npm run test:e2e:coverage  # the browser tests, then which lines of src/ they ran
 npm run test:e2e:desktop   # the same tests against the desktop app (opens windows)
 npm run test:app   # desktop smoke tests (opens windows)
+npm run test:service   # the real Gemini API (needs a key and a Mac); before a release
 ```
 
 A pull request is ready for review when the check `ci` is green. It passes when every other job of the test
