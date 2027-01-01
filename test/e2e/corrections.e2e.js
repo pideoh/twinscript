@@ -154,14 +154,17 @@ test('without an API key nothing is saved and the typed text stays; a session wi
   await close();
 });
 
-test('lines cannot be corrected while listening', async () => {
+test('lines cannot be corrected while listening; after stopping they can, the new one too', async () => {
   const { page, close } = await openApp('', { apiKey: 'test-key' });
   await seedRecordedSession(page);
-  await mockGemini(page);
+  await mockGemini(page, [[10, 'final', 'One more thing.']]);
   assert.equal(await page.locator('#log .edit-line').count(), 4);
   await page.click('#toggle');
   await listening(page);
+  await page.waitForFunction(() => document.querySelector('#nowList .src')?.textContent === 'One more thing.');
   assert.equal(await page.locator('.edit-line').count(), 0);
+  await page.click('#toggle');
+  await page.waitForFunction(() => document.querySelectorAll('#log .edit-line').length === 5);
   await close();
 });
 
