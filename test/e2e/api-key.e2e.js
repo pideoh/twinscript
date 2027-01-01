@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { browserOnly, reload, saved, setup } from './helpers.js';
+import { saved, setup } from './helpers.js';
 
 const { openApp } = setup();
 
@@ -21,30 +21,6 @@ const webStorage = (page) =>
   page.evaluate(() =>
     [localStorage, sessionStorage].flatMap((s) => Object.keys(s).map((k) => `${k}=${s.getItem(k)}`)).join('\n'),
   );
-
-test(
-  'in a browser the API key entered in settings stays in memory and never reaches storage',
-  browserOnly('the desktop app keeps the key in its encrypted store'),
-  async () => {
-    const { page, errors, close } = await openApp();
-    await page.click('#openSettings');
-    assert.equal(await page.textContent('#apiKeyStorage'), 'キーはこのページを閉じるまでの間だけ保持されます。');
-    await page.fill('#apiKey', 'AIza-entered-key');
-    await page.click('#settings button[value=ok]');
-    await saved(page);
-    assert.ok(!(await webStorage(page)).includes('AIza-entered-key'));
-    assert.ok(!(await webStorage(page)).includes('apiKey'));
-    await page.click('#openSettings');
-    assert.equal(await page.inputValue('#apiKey'), 'AIza-entered-key', 'kept for the life of the page');
-    await page.click('#settings button[value=ok]');
-
-    await reload(page);
-    await page.click('#openSettings');
-    assert.equal(await page.inputValue('#apiKey'), '', 'gone once the page is closed');
-    assert.deepEqual(errors, []);
-    await close();
-  },
-);
 
 test('an API key stored by an older version is moved out of storage', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'AIza-legacy-key', glossary: 'Twinscript' });

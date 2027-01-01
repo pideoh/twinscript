@@ -492,3 +492,39 @@ test('with one language a finished sentence is shown and saved without a transla
   assert.deepEqual(translator.requests, []);
   assert.deepEqual(spoken, []);
 });
+
+test('with two languages, of the two translations of speech in neither the one into the chosen language is read', async () => {
+  const { run, translator, spoken } = setup({ readAloud: 'A' });
+  run.tracker.final('और यह है छोटे सिंक्रोनस मोटर।');
+  await settle();
+  assert.deepEqual(
+    translator.requests.map((x) => x.options.into),
+    ['Japanese', 'English'],
+  );
+  translator.requests[1].resolve('This is a small synchronous motor.');
+  translator.requests[0].resolve('これは小さな同期モーターです。');
+  await settle();
+  assert.deepEqual(spoken, [{ text: 'これは小さな同期モーターです。', code: 'ja-JP' }]);
+});
+
+test('with three languages the model is asked only where the writing system does not tell, and its answer decides the targets', async () => {
+  const { run, translator } = setup({ langs: [EN, lang('fr-FR'), JA] });
+  const asked = [];
+  translator.identify = async (text, names) => {
+    asked.push({ text, names });
+    return text.startsWith('Bonjour') ? 'French' : 'other';
+  };
+  const into = () => translator.requests.splice(0).map((x) => x.options.into);
+  run.tracker.final('それでは会議を始めます。');
+  await settle();
+  assert.deepEqual(into(), ['English', 'French']);
+  assert.deepEqual(asked, [], 'Japanese is told by its writing system');
+  run.tracker.final('Bonjour à tous, bienvenue.');
+  await settle();
+  assert.deepEqual(into(), ['English', 'Japanese']);
+  run.tracker.final('Guten Morgen miteinander.');
+  await settle();
+  assert.deepEqual(into(), ['English', 'French', 'Japanese'], 'one of none of them goes into all three');
+  assert.deepEqual(asked[0].names, ['English', 'French', 'Japanese']);
+  assert.equal(asked.length, 2);
+});

@@ -387,5 +387,4 @@ export function desktopApps() {
 
 // Options for test(): a test of what only one of the two has is skipped in the other, with the
 // reason in the output. `why` says what the test needs.
-export const browserOnly = (why) => ({ skip: DESKTOP && `browser only: ${why}` });
 export const desktopOnly = (why) => ({ skip: !DESKTOP && `desktop app only: ${why}` });

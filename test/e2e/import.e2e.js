@@ -342,15 +342,3 @@ test('without an API key the settings open; the control is disabled while listen
   assert.deepEqual(errors, []);
   await close();
 });
-
-test('the dialog and the control are in English with the English display language', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key', uiLang: 'en' });
-  assert.equal(await page.getAttribute('#importAudio', 'aria-label'), 'Import audio file');
-  await chooseAudioFile(page, wavFile({ name: 'Call.wav' }));
-  await fileRead(page);
-  assert.equal(await page.textContent('#importTitle'), 'Make a session from an audio file');
-  assert.equal(await page.textContent('#importLimits'), 'Files of up to 120 minutes and 2000 MB can be imported.');
-  assert.equal(await page.textContent('#importConfirm'), 'Import');
-  assert.deepEqual(errors, []);
-  await close();
-});

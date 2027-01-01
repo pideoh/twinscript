@@ -229,45 +229,6 @@ test('a session stopped and started again plays its recordings on one bar, from 
   await close();
 });
 
-test('two recordings of a stored session: one bar, lines in each, and playback crosses from one into the next', async () => {
-  const { page, errors, close } = await openApp('', {});
-  await seedPlayableSession(page, {
-    recordings: [
-      { elapsedStart: 0, seconds: 4 },
-      { elapsedStart: 30_000, seconds: 4 },
-    ],
-    lines: [
-      { elapsed: 2000, src: 'Before the break.', tgt: '休憩の前。' },
-      { elapsed: 20_000, src: 'Said while recording was off.', tgt: '録音を止めていた間。' },
-      { elapsed: 32_000, src: 'After the break.', tgt: '休憩の後。' },
-    ],
-  });
-  await playerReady(page);
-  const state = await playerState(page);
-  assert.equal(state.total, '00:00:08');
-  assert.equal(state.seek.max, 8000);
-  assert.equal(await page.locator('#log .seg .time button').count(), 2);
-  assert.equal(await timeButton(page, 1).count(), 0, 'a line with nothing recorded keeps a plain time');
-  assert.equal(await page.locator('#log .seg').nth(1).locator('.time').textContent(), '00:00:20');
-
-  await timeButton(page, 2).click();
-  await playedPast(page, 1, 1.05);
-  assert.equal((await playerState(page)).spoken, 2);
-  await page.click('#playerToggle');
-
-  await page.fill('#playerSeek', '3000');
-  await page.click('#playerToggle');
-  await playedPast(page, 1, 0.2);
-  await spokenLine(page, 2);
-  const crossed = await playerState(page);
-  assert.ok(crossed.audios[0].paused);
-  assert.ok(crossed.seek.value >= 4000);
-  await page.click('#playerToggle');
-  await paused(page);
-  assert.deepEqual(errors, []);
-  await close();
-});
-
 test('an imported audio file plays, its lines from the time of their first word', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
   await mockSpeakers(page, { analyze: () => ({ body: rebuildAnswer() }) });

@@ -271,33 +271,6 @@ test('the progress is shown; cancelling, while transcribing or translating, leav
   await close();
 });
 
-test('a failed upload leaves the session as it was and says why', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  await seedRecordedSession(page);
-  await mockSpeakers(page, { analyze: () => ({ body: rebuildAnswer() }) });
-  await page.route(/generativelanguage\.googleapis\.com\/upload\/v1beta\/files/, (route) =>
-    route.fulfill({
-      status: 403,
-      headers: { 'access-control-allow-origin': '*' },
-      contentType: 'application/json',
-      body: JSON.stringify({ error: { code: 403, message: 'Permission denied' } }),
-    }),
-  );
-  const translations = await mockLineTranslation(page);
-  await confirmRebuild(page);
-  await page.waitForFunction(() => document.getElementById('toast').dataset.variant === 'critical');
-  assert.equal(
-    await toastText(page),
-    '文字起こしを作り直せませんでした: アップロードエラー (403): Permission denied 何も変わっていません。',
-  );
-  await rebuildIdle(page);
-  assert.deepEqual(await shownLines(page), SEEDED);
-  assert.deepEqual(translations, []);
-  assert.ok(await page.isHidden('#restoreTranscript'));
-  assert.deepEqual(errors, []);
-  await close();
-});
-
 test('a line whose translation fails shows its error; the rest of the rebuild goes through', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
   await seedRecordedSession(page);

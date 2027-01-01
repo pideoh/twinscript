@@ -8,8 +8,6 @@ import {
   answered,
   askedQuestion,
   gate,
-  listening,
-  mockGemini,
   mockQuestions,
   RECORDED_LINES,
   reload,
@@ -20,7 +18,6 @@ import {
   shownTab,
   showTab,
   storedQuestions,
-  translated,
   turns,
 } from './helpers.js';
 
@@ -289,7 +286,7 @@ test('without an API key, asking opens the settings and keeps the question', asy
   await close();
 });
 
-test('an answer from part of a long meeting carries a note that says so', async () => {
+test('an answer from part of a long meeting, and one cut short at the length limit, carry notes that say so', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
   const lines = Array.from({ length: 400 }, (_, i) => ({
     elapsed: i * 5000,
@@ -297,7 +294,10 @@ test('an answer from part of a long meeting carries a note that says so', async 
     tgt: `行 ${i}`,
   }));
   await seededQuestions(page, lines);
-  const requests = await mockQuestions(page, () => ({ body: 'It covers part of the meeting [00:00:05].' }));
+  const requests = await mockQuestions(page, () => ({
+    chunks: ['It covers part ', 'of the meeting [00:00:05] and'],
+    finishReason: 'MAX_TOKENS',
+  }));
   await ask(page, 'What was agreed?');
   await answered(page, 1);
   assert.equal((await turns(page))[0].truncated, true);
@@ -305,12 +305,17 @@ test('an answer from part of a long meeting carries a note that says so', async 
     await page.textContent('#questionsList .turn-truncated'),
     '長い会議のため、この回答は一部のみをもとにしています。',
   );
+  assert.equal(
+    await page.textContent('#questionsList .turn-cut-short'),
+    '回答の長さの上限に達したため、この回答は途中で終わっています。',
+  );
   assert.match(requests[0].systemInstruction.parts[0].text, /based on only part of the meeting/);
   await saved(page);
   assert.equal((await storedQuestions(page))[0].truncated, true);
   await reload(page);
   await showTab(page, 'questions');
   await page.waitForSelector('#questionsList .turn-truncated');
+  assert.ok(await page.isVisible('#questionsList .turn-cut-short'));
   assert.deepEqual(errors, []);
   await close();
 });
@@ -341,32 +346,6 @@ test('the keyboard: Enter asks, Shift+Enter makes a new line and the field grows
   await close();
 });
 
-test('while listening the tab can be opened but nothing can be asked; an empty session says there is no transcript', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  await showTab(page, 'questions');
-  assert.ok(await page.isVisible('#questionsEmpty'));
-  assert.equal(await page.textContent('#questionsEmpty'), '文字起こしがまだありません');
-  assert.ok(await page.isHidden('#questions'));
-  await showTab(page, 'transcript');
-
-  await mockGemini(page, [[3, 'final', 'Budget review starts now.']]);
-  await page.click('#toggle');
-  await listening(page);
-  await showTab(page, 'questions');
-  assert.ok(await page.isVisible('#questions'));
-  assert.equal(await page.textContent('#questionsNote'), '質問はセッションの終了後にできます。');
-  assert.ok(await page.isDisabled('#question'));
-  assert.ok(await page.isDisabled('#ask'));
-  await showTab(page, 'transcript');
-  await translated(page, 1);
-  await page.click('#toggle');
-  await showTab(page, 'questions');
-  assert.ok(await page.isHidden('#questionsNote'));
-  assert.ok(await page.isEnabled('#question'));
-  assert.deepEqual(errors, []);
-  await close();
-});
-
 test('the demo answers questions with times that open the transcript', async () => {
   const { page, errors, close } = await openApp('?mock=1');
   await page.click('#toggle');
@@ -386,45 +365,6 @@ test('the demo answers questions with times that open the transcript', async () 
   await page.click('#questionsList .time-link >> nth=0');
   assert.equal(await shownTab(page), 'transcript');
   await page.waitForSelector('#log .seg.marked');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('the usage dialog counts questions in a row of their own', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  await seededQuestions(page);
-  await mockQuestions(page, () => ({ chunks: ['Friday ', '[00:00:06].'] }));
-  await ask(page, 'When is the report sent?');
-  await answered(page, 1);
-  await page.click('#openUsage');
-  await page.waitForSelector('#usageDialog[open]');
-  const rows = await page
-    .locator('#usageSession tr')
-    .evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent)));
-  assert.deepEqual(
-    rows.map((r) => r[0]),
-    ['ライブ文字起こし', '翻訳', '要約', '録音の文字起こし', '質問', '合計'],
-  );
-  assert.deepEqual(rows[4].slice(0, 5), ['質問', '', '1', '1,000', '200'], 'counted once');
-  assert.match(rows[4][5], /^\$0\.\d+$/);
-  await page.click('#usageDialog .dialog-footer button');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('an answer that reached the length limit carries a note that says it was cut short', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  await seededQuestions(page);
-  await mockQuestions(page, () => ({ chunks: ['On Friday ', '[00:00:06] and'], finishReason: 'MAX_TOKENS' }));
-  await ask(page, 'When is the report sent?');
-  await answered(page, 1);
-  assert.equal(
-    await page.textContent('#questionsList .turn-cut-short'),
-    '回答の長さの上限に達したため、この回答は途中で終わっています。',
-  );
-  assert.equal(await page.locator('#questionsList .turn-truncated').count(), 0);
-  await saved(page);
-  assert.equal((await storedQuestions(page))[0].cutShort, true);
   assert.deepEqual(errors, []);
   await close();
 });

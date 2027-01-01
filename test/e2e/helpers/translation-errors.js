@@ -59,19 +59,6 @@ export const translationRows = (page) =>
     })),
   );
 
-// Each finished row's translation lines: { src, lines: [{ tag, text, error }] }.
-export const lineStates = (page) =>
-  page.locator('.seg:not(.live)').evaluateAll((nodes) =>
-    nodes.map((n) => ({
-      src: n.querySelector('.src').textContent,
-      lines: [...n.querySelectorAll('.tgt-line')].map((l) => ({
-        tag: l.querySelector('.lang-tag').textContent,
-        text: l.querySelector('.tgt-text').textContent,
-        error: l.classList.contains('error'),
-      })),
-    })),
-  );
-
 // Mocks the live transcription socket; the test says what was heard, when it wants:
 // say('final' | 'interim', text). Waits for the connection if it is not open yet.
 export async function mockSpeech(page) {

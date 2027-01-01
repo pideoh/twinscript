@@ -7,7 +7,6 @@ import {
   chooseAudioFile,
   fileRead,
   importChoice,
-  linesDone,
   listeningChoice,
   mockSpeakers,
   mockTargets,
@@ -16,7 +15,6 @@ import {
   rows,
   setup,
   storedSessions,
-  tagged,
   wavFile,
 } from './helpers.js';
 
@@ -109,34 +107,6 @@ test('a file imported in other languages makes a session in them, translated int
   await close();
 });
 
-test("a third language chosen in the dialog is the session's, and every line is translated into the other two", async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  await mockSpeakers(page, { analyze: () => ({ body: rebuildAnswer() }) });
-  // English and German share a writing system: the model is asked which one a line is in.
-  await mockTargets(page, 'English');
-
-  await chooseAudioFile(page, wavFile());
-  await fileRead(page);
-  await page.selectOption('#importLangC', 'de-DE');
-  await page.click('#importConfirm');
-  await imported(page);
-  await linesDone(
-    page,
-    REBUILT_LINES.map(() => 2),
-  );
-  assert.deepEqual(
-    (await tagged(page)).map((r) => r.lines),
-    REBUILT_LINES.map((l) => [
-      ['JA', `[Japanese] ${l.text}`],
-      ['DE', `[German] ${l.text}`],
-    ]),
-  );
-  const [stored] = await storedSessions(page);
-  assert.deepEqual([stored.langA, stored.langB, stored.langC], ['ja-JP', 'en-US', 'de-DE']);
-  assert.deepEqual(errors, []);
-  await close();
-});
-
 test('the languages cannot change while the import runs, and can again after it fails', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
   let release;
@@ -166,8 +136,8 @@ test('the languages cannot change while the import runs, and can again after it 
   await close();
 });
 
-for (const uiLang of ['ja', 'en', 'zh-Hans']) {
-  test(`the dialog with three languages fits at 390 px in ${uiLang}`, async () => {
+test('the dialog with three languages fits at 390 px in every display language', async () => {
+  for (const uiLang of ['ja', 'en', 'zh-Hans']) {
     const { page, errors, close } = await openApp('', { apiKey: 'test-key', uiLang });
     await chooseAudioFile(page, wavFile());
     await fileRead(page);
@@ -191,11 +161,11 @@ for (const uiLang of ['ja', 'en', 'zh-Hans']) {
         }),
       };
     });
-    assert.ok(layout.page, 'no horizontal scroll on the page');
-    assert.ok(layout.body, 'no horizontal scroll in the dialog');
+    assert.ok(layout.page, `no horizontal scroll on the page (${uiLang})`);
+    assert.ok(layout.body, `no horizontal scroll in the dialog (${uiLang})`);
     assert.deepEqual(layout.outside, [], 'every control inside the dialog and at least 32 px tall');
     assert.equal(new Set(layout.row.map(Math.round)).size, 1, 'the first two languages and the swap on one row');
     assert.deepEqual(errors, []);
     await close();
-  });
-}
+  }
+});

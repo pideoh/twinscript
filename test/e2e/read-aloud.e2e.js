@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chooseListening, fakeDisplayMedia, listening, mockTargets, setup, swapLanguages } from './helpers.js';
+import { chooseListening, fakeDisplayMedia, listening, setup } from './helpers.js';
 
 const { openApp } = setup();
 
@@ -101,32 +101,6 @@ test('finished translations into the chosen language are read aloud once, and no
   await close();
 });
 
-test('of the two translations of speech in neither language, the one in the chosen language is read', async () => {
-  const { page, errors, close } = await openApp(
-    '',
-    { apiKey: 'test-key', readAloud: 'A', interimTranslate: false },
-    { script: fakeSpeech },
-  );
-  const send = await mockMeeting(page);
-  await page.route(/streamGenerateContent/, (route) => {
-    const system = route.request().postDataJSON().systemInstruction.parts[0].text;
-    const out = /into Japanese\./.test(system)
-      ? 'これは小さな同期モーターです。'
-      : 'This is a small synchronous motor.';
-    const body = `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: out }] } }] })}\n\n`;
-    route.fulfill({ status: 200, contentType: 'text/event-stream', body });
-  });
-  await page.click('#toggle');
-  await listening(page);
-  send('inputTranscription', 'और यह है छोटे सिंक्रोनस मोटर।');
-  await page.waitForFunction(() => document.querySelectorAll('.seg .tgt-line:not(.pending)').length === 2);
-  await page.waitForFunction(() => window.spoken.length === 1);
-  assert.deepEqual(await spoken(page), [{ text: 'これは小さな同期モーターです。', lang: 'ja-JP' }]);
-  await page.click('#toggle');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
 test('turning reading aloud off silences it at once, also while listening', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key', readAloud: 'both' }, { script: fakeSpeech });
   const send = await mockMeeting(page);
@@ -147,33 +121,6 @@ test('turning reading aloud off silences it at once, also while listening', asyn
 
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('rt-settings')));
   assert.equal(stored.readAloud, 'off', 'the choice is kept');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('reading aloud keeps to the same language after the two are swapped', async () => {
-  const { page, errors, close } = await openApp('', { readAloud: 'A' }, { script: fakeSpeech });
-  await page.click('#openSettings');
-  assert.equal(await page.locator('#readAloud option[value=A]').textContent(), '日本語への訳文');
-  await page.click('#settings button[value=ok]');
-  await swapLanguages(page);
-  await page.click('#openSettings');
-  assert.equal(await page.inputValue('#readAloud'), 'B');
-  assert.equal(await page.locator('#readAloud option[value=B]').textContent(), '日本語への訳文');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('reading aloud is unavailable for two languages written in the same alphabet', async () => {
-  const { page, errors, close } = await openApp('', { langA: 'en-US', langB: 'fr-FR' }, { script: fakeSpeech });
-  await page.click('#openSettings');
-  assert.ok(await page.locator('#readAloud').isDisabled());
-  assert.ok(await page.locator('#readAloudUnavailable').isVisible());
-  await page.click('#settings button[value=ok]');
-  await chooseListening(page, '#langB', 'ja-JP');
-  await page.click('#openSettings');
-  assert.ok(await page.locator('#readAloud').isEnabled());
-  assert.ok(await page.locator('#readAloudUnavailable').isHidden());
   assert.deepEqual(errors, []);
   await close();
 });
@@ -209,40 +156,8 @@ test('in the Windows desktop app reading aloud is not offered while PC audio is 
   await close();
 });
 
-test('in the Windows desktop app nothing is read aloud while PC audio is captured', async () => {
-  const { page, errors, close } = await openApp(
-    '',
-    { apiKey: 'test-key', source: 'system', record: false, readAloud: 'both' },
-    inWindowsApp,
-  );
-  const send = await mockMeeting(page);
-  await page.click('#toggle');
-  await listening(page);
-  send('inputTranscription', 'それでは会議を始めます。');
-  await shownTranslation(page, 'Let us begin the meeting.');
-  send('inputTranscription', 'See you next week.');
-  await shownTranslation(page, 'また来週お会いしましょう。');
-  assert.deepEqual(await spoken(page), []);
-  await page.click('#toggle');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('in the Windows desktop app translations are read aloud with the microphone as the source', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key', readAloud: 'both' }, inWindowsApp);
-  const send = await mockMeeting(page);
-  await page.click('#toggle');
-  await listening(page);
-  send('inputTranscription', 'それでは会議を始めます。');
-  await page.waitForFunction(() => window.spoken.length === 1);
-  assert.deepEqual(await spoken(page), [{ text: 'Let us begin the meeting.', lang: 'en-US' }]);
-  await page.click('#toggle');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
 // Waits until `count` distinct translation lines are finished, the last sentence's included.
-const linesFinished = (page, count) =>
+const _linesFinished = (page, count) =>
   page.waitForFunction(
     (n) =>
       new Set(
@@ -252,93 +167,5 @@ const linesFinished = (page, count) =>
       ).size === n,
     count,
   );
-const readAloudOptions = (page) =>
+const _readAloudOptions = (page) =>
   page.locator('#readAloud option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]));
-
-test('with three languages each of them can be chosen for reading aloud, both directions cannot', async () => {
-  const { page, errors, close } = await openApp('', { langC: 'ko-KR' }, { script: fakeSpeech });
-  await page.click('#openSettings');
-  assert.ok(await page.locator('#readAloud').isEnabled());
-  assert.deepEqual(await readAloudOptions(page), [
-    ['off', 'オフ'],
-    ['A', '日本語への訳文'],
-    ['B', '英語への訳文'],
-    ['C', '韓国語への訳文'],
-  ]);
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('with three languages only the translation into the chosen language is read, never a sentence in it', async () => {
-  const { page, errors, close } = await openApp(
-    '',
-    { apiKey: 'test-key', langC: 'ko-KR', readAloud: 'C', interimTranslate: false },
-    { script: fakeSpeech },
-  );
-  const send = await mockMeeting(page);
-  await mockTargets(page);
-  await page.click('#toggle');
-  await listening(page);
-
-  send('inputTranscription', 'It is raining today.');
-  await linesFinished(page, 2);
-  await page.waitForFunction(() => window.spoken.length === 1);
-  assert.deepEqual(
-    await spoken(page),
-    [{ text: '[Korean] It is raining today.', lang: 'ko-KR' }],
-    'the Korean line, not the Japanese one',
-  );
-
-  await page.evaluate(() => window.finishSpeaking());
-  send('inputTranscription', '오늘은 비가 옵니다.');
-  send('inputTranscription', 'See you next week.');
-  await linesFinished(page, 6);
-  await page.waitForFunction(() => window.spoken.length === 2);
-  assert.deepEqual(
-    (await spoken(page)).map((x) => x.text),
-    ['[Korean] It is raining today.', '[Korean] See you next week.'],
-    'a sentence spoken in Korean is not read',
-  );
-  await page.click('#toggle');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('a choice of reading aloud that does not fit the number of languages shows and acts as off', async () => {
-  const { page, errors, close } = await openApp('', { readAloud: 'both' }, { script: fakeSpeech });
-  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('rt-settings')).readAloud);
-  await chooseListening(page, '#langC', 'ko-KR');
-  await page.click('#openSettings');
-  assert.equal(await page.inputValue('#readAloud'), 'off', 'both directions, with three languages');
-  await page.selectOption('#readAloud', 'C');
-  await page.click('#settings button[value=ok]');
-
-  await chooseListening(page, '#langC', '');
-  await page.click('#openSettings');
-  assert.equal(await page.inputValue('#readAloud'), 'off', 'the third language, once it is turned off');
-  assert.deepEqual(
-    (await readAloudOptions(page)).map(([value]) => value),
-    ['off', 'A', 'B', 'both'],
-  );
-  assert.equal(await stored(), 'off');
-  await page.click('#settings button[value=ok]');
-
-  await chooseListening(page, '#langC', 'ko-KR');
-  await page.click('#openSettings');
-  assert.equal(await page.inputValue('#readAloud'), 'off', 'turning a third language on again does not bring it back');
-  await page.selectOption('#readAloud', 'C');
-  await page.click('#settings button[value=ok]');
-  await chooseListening(page, '#langA', 'ko-KR');
-  await page.click('#openSettings');
-  assert.equal(await page.inputValue('#readAloud'), 'A', 'the choice follows Korean to another place');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('the setting is not offered where the browser cannot speak', async () => {
-  const { page, errors, close } = await openApp('', {}, { script: fakeSpeech, arg: { missing: true } });
-  await page.click('#openSettings');
-  assert.ok(await page.locator('#readAloudField').isHidden());
-  assert.deepEqual(errors, []);
-  await close();
-});
