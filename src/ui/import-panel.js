@@ -283,6 +283,8 @@ export function createImportPanel({
         onUsage: count('diarization'),
       });
       signal.throwIfAborted();
+      // Closed, but its close event, which cancels, has not come yet: it is cancelled all the same.
+      if (!els.importDialog.open) return;
       const sess = importedSession(result, {
         id: uid(),
         recId: uid(),
