@@ -148,6 +148,20 @@ test('a segment keeps its speaker, and labelling rewrites only the segments whos
   );
 });
 
+test('a corrected line keeps what was recognized, and only that line is written again', () => {
+  const before = splitSession({ ...twoLanguages }).segments;
+  const [first, ...rest] = twoLanguages.segments;
+  const after = splitSession({
+    ...twoLanguages,
+    segments: [{ ...first, src: 'Corrected.', was: first.src }, ...rest],
+  }).segments;
+  assert.equal(after[0].was, first.src);
+  assert.ok(!('was' in before[0]), 'a line that was not corrected has no such field');
+  assert.deepEqual(segmentChanges(after, before).puts, [after[0]]);
+  const back = splitSession({ ...twoLanguages }).segments;
+  assert.deepEqual(segmentChanges(back, after).puts, [back[0]], 'also when the recognized text is put back');
+});
+
 test('removed or reordered segments are rewritten or trimmed', () => {
   const session = structuredClone(twoLanguages);
   const before = splitSession(session).segments;

@@ -155,6 +155,7 @@ const IDS = [
   'rebuildTranslations',
   'rebuildCost',
   'rebuildReplace',
+  'rebuildCorrections',
   'rebuildConfirm',
   'importAudio',
   'importFile',

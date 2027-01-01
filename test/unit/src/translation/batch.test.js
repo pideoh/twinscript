@@ -201,3 +201,32 @@ test('with two languages a line in neither goes into both, one line each; a targ
 test('nothing to translate resolves at once', async () => {
   assert.deepEqual(await translateLines([], { langs: [JA, EN], otherInto: 'all', translator: standIn() }), []);
 });
+
+test('lines before the first one asked for are only context: they are not translated or changed', async () => {
+  const translator = standIn();
+  const progress = [];
+  const list = [
+    { src: 'One.', tgt: '一。' },
+    { src: 'Two.', tgt: '' },
+    { src: 'Three.', tgt: '' },
+  ];
+  const fails = standIn({
+    fail: () => {
+      throw new MessageError('error.translate', { status: 400, message: 'no' });
+    },
+  });
+  const options = { langs: [JA, EN], otherInto: 'all', wait: noWait, first: 2 };
+  await translateLines(list, { ...options, translator, onProgress: (p) => progress.push(p) });
+  assert.deepEqual(
+    list.map((l) => l.tgt),
+    ['一。', '', 'T(-):Three.'],
+  );
+  assert.deepEqual(translator.asked, [{ text: 'Three.', history: [{ src: 'One.', tgt: '一。' }], into: undefined }]);
+  assert.deepEqual(progress, [{ done: 1, total: 1 }]);
+  const failures = await translateLines(list, { ...options, translator: fails });
+  assert.deepEqual(
+    failures.map((f) => [f.index, f.lang]),
+    [[2, null]],
+    'a failure names the line by its place in the list',
+  );
+});

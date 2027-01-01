@@ -118,7 +118,7 @@ test('a rebuild says what changes, replaces lines, translations and speakers, su
   // The summary and the answer made before say so.
   await showTab(page, 'summary');
   assert.ok(await page.isVisible('#summaryStale'));
-  assert.equal(await page.getAttribute('#summaryStale', 'title'), 'この要約の作成後に文字起こしが置き換えられました');
+  assert.equal(await page.getAttribute('#summaryStale', 'title'), 'この要約の作成後に文字起こしが変わりました');
   await showTab(page, 'questions');
   assert.match(await page.textContent('#questionsList .turn-outdated'), /この回答の後に文字起こしが変わりました/);
 

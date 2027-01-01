@@ -41,7 +41,8 @@ const sleep = (ms, signal) =>
 /**
  * Translates `lines` ([{ src, tgt?, tgts?, lang? }], in order) in place: each gets `tgt` and, where it
  * has one line per target language, `lang` (the code it was spoken in, or 'other') and `tgts`
- * ([{ lang, text }], `tgt` being their texts joined by line breaks). langs: [{ code, name }] of the
+ * ([{ lang, text }], `tgt` being their texts joined by line breaks). first: the lines before this index
+ * are not translated, only used as context. langs: [{ code, name }] of the
  * session; otherInto: the setting for speech in none of them; translator: translate(text, { history,
  * into, signal }) and identify(text, names, { signal }) as GeminiTranslator; wait(ms, signal): the
  * pause before a retry; onProgress({ done, total }) after each line. Rejects only when `signal`
@@ -50,11 +51,11 @@ const sleep = (ms, signal) =>
  */
 export async function translateLines(
   lines,
-  { langs, otherInto, translator, signal, concurrency = CONCURRENCY, wait = sleep, onProgress = () => {} },
+  { langs, otherInto, translator, signal, first = 0, concurrency = CONCURRENCY, wait = sleep, onProgress = () => {} },
 ) {
   const failures = [];
-  const total = lines.length;
-  let next = 0;
+  const total = lines.length - first;
+  let next = first;
   let done = 0;
 
   async function request(text, options) {
@@ -107,7 +108,7 @@ export async function translateLines(
   }
 
   async function worker() {
-    while (next < total) {
+    while (next < lines.length) {
       signal?.throwIfAborted();
       const index = next++;
       await translateOne(index);

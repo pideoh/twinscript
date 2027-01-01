@@ -29,8 +29,9 @@ let dbPromise;
 export const segmentRange = (sessionId) => [[sessionId], [sessionId, []]];
 
 // The stored form of an in-memory segment (which also carries DOM nodes and translation state).
-// `speaker` is the id of who said it, once the session's speakers have been labelled.
-export function segmentRecord(sessionId, pos, { id, at, elapsed, src, tgt, lang, tgts, speaker }) {
+// `speaker` is the id of who said it, once the session's speakers have been labelled; `was`, the
+// recognized text of a line corrected by hand (src/session/corrections.js).
+export function segmentRecord(sessionId, pos, { id, at, elapsed, src, was, tgt, lang, tgts, speaker }) {
   return {
     sessionId,
     pos,
@@ -38,6 +39,7 @@ export function segmentRecord(sessionId, pos, { id, at, elapsed, src, tgt, lang,
     at,
     elapsed,
     src,
+    ...(was !== undefined && { was }),
     tgt,
     ...(lang && { lang }),
     ...(tgts && { tgts: tgts.map(({ lang, text }) => ({ lang, text })) }),
@@ -62,6 +64,7 @@ export const sameSegment = (a, b) =>
   a.at === b.at &&
   a.elapsed === b.elapsed &&
   a.src === b.src &&
+  a.was === b.was &&
   a.tgt === b.tgt &&
   a.lang === b.lang &&
   a.speaker === b.speaker &&
