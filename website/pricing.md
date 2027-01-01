@@ -12,9 +12,9 @@ Google Cloud billing), what you send is not used for training, and the prices ar
 | --- | --- |
 | Transcription | about $0.005 per minute for the audio, plus the recognized text: about $0.004 per minute at an ordinary pace, nothing for silence. Together about $0.54 per hour |
 | Translation | a small token fee per request. A sentence translated into several languages takes one request per language: every sentence with a third language, and speech in a language you did not select when it goes into all of them. Nothing with "Do not translate" |
-| Transcription of a recording, with speakers (`gemini-3.5-transcribe`) | $2.00 per 1M input tokens (about $0.003 per minute of audio) and $12.00 per 1M output tokens for the transcript with word times. The audio sent is somewhat longer than the recording: each part after the first starts with clips of the known speakers, and parts of a long recording overlap by a minute. Where the answer for a part stops early or loses its speakers, the rest is sent again from there, and a part with no speakers at all is asked once more: at most three more requests in a row |
-| Rebuilding from the recording | the transcription of the recording, plus a translation request for every line (one per target language where a line has several, none with "Do not translate"), and a request of the translation model for each piece of text that came back with too little punctuation (up to two more for a piece the model leaves without punctuation) |
-| Importing an audio file | the same as rebuilding a transcript, for the length of the file |
+| Transcription of a recording, with speakers (`gemini-3.5-transcribe`) | $2.00 per 1M input tokens (about $0.003 per minute of audio) and $12.00 per 1M output tokens. A little more audio is sent than the recording has: a long one goes in overlapping parts, and a part whose answer stops early is sent again from there |
+| Rebuilding from the recording | the transcription of the recording, a translation request for every line (one per target language; none with "Do not translate"), and a small request where punctuation is missing |
+| Importing an audio file | the same as rebuilding, for the length of the file |
 | Summaries and questions | the translation model's token fee; one request each, its input mostly the session's transcript, so a long meeting costs more per question than a short one |
 
 These are the prices at the time of writing; Google's [pricing page](https://ai.google.dev/gemini-api/docs/pricing) has the current ones.

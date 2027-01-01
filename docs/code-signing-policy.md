@@ -24,8 +24,10 @@ pull request. Changes reach `main` only through pull requests that pass the requ
 This program will not transfer any information to other networked systems unless specifically requested by
 the user or the person installing or operating it.
 
-- When you start a session, the audio you chose to capture and the recognized text are sent to Google's
-  Gemini API, using the API key you entered, to be transcribed, translated and (on request) summarized.
+- While you listen, the audio you chose to capture and the recognized text are sent to Google's Gemini API, using
+  the API key you entered, to be transcribed and translated.
+- On request, a session's transcript is sent there for a summary or a question, and its recording, or an audio file
+  you import, to be transcribed. Uploaded audio is deleted there once it has been analyzed.
 - The desktop app asks GitHub for the number of the latest release of this project, at most once a day, to say when
   a newer version is available. The request carries nothing about you or your sessions. Turning off "Check for new
   versions" in the settings stops it.

@@ -16,6 +16,7 @@ Include what you found, how to reproduce it, and the version or commit you teste
   token service is unavailable, the app connects with the key in the address instead for the rest of the session and
   logs a warning to the developer console.
 - Transcripts and recordings are stored unencrypted on your device.
-- The desktop builds are not code-signed.
+- The Windows build is not code-signed. The macOS build is signed with the project's own certificate and is not
+  notarized by Apple ([signing policy](docs/code-signing-policy.md)).
 
 Only the latest release is supported with fixes.
