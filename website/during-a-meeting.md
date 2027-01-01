@@ -85,5 +85,7 @@ as unavailable when another app already uses it. The keys cannot be changed.
 ## Terms and corrections
 
 Register company and product names, one per line, under "Terms and corrections" in settings, so that they are
-recognized; a line `wrong => right` corrects a mishearing in the transcript. The glossary and meeting background,
+recognized; a line `wrong => right` corrects a mishearing in the transcript, also in one
+[made from a recording or an audio file](./after-a-meeting#rebuilding-the-transcript-from-the-recording). Terms help
+recognition only while listening. The glossary and meeting background,
 a separate setting, are used [for translation](./how-it-translates).

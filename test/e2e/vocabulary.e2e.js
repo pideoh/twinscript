@@ -1,8 +1,19 @@
-// Browser tests: terms and corrections from settings reach the recognizer and fix the transcript.
+// Browser tests: terms and corrections from settings reach the recognizer and fix the transcript, while
+// listening and in one made from a recording or an audio file.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { rows, setup } from './helpers.js';
+import {
+  chooseAudioFile,
+  fileRead,
+  mockLineTranslation,
+  mockSpeakers,
+  rebuildAnswer,
+  rows,
+  seedNamedSession,
+  setup,
+  wavFile,
+} from './helpers.js';
 
 const { openApp } = setup();
 
@@ -60,6 +71,32 @@ test('terms and corrections from settings reach the recognizer and fix the trans
     'earlier rows, including the one cut off by stopping, keep the text they had',
   );
   await page.click('#toggle');
+  assert.deepEqual(errors, []);
+  await close();
+});
+
+test('corrections from settings also fix a rebuilt transcript and one made from an audio file', async () => {
+  const { page, errors, close } = await openApp('', {
+    apiKey: 'test-key',
+    vocabulary: 'the budget => the yearly budget',
+  });
+  await seedNamedSession(page);
+  await mockSpeakers(page, { analyze: () => ({ body: rebuildAnswer() }) });
+  const translations = await mockLineTranslation(page);
+  const fixed = 'Shall we begin with the yearly budget?';
+
+  await page.click('#rebuild');
+  await page.click('#rebuildConfirm');
+  await page.waitForFunction(() => document.getElementById('toast').textContent.includes('作り直しました'));
+  assert.equal((await rows(page))[0].src, fixed);
+  assert.equal((await rows(page))[0].tgt, `訳:${fixed}`);
+
+  await chooseAudioFile(page, wavFile());
+  await fileRead(page);
+  await page.click('#importConfirm');
+  await page.waitForFunction(() => document.getElementById('toast').textContent.includes('読み込みました'));
+  assert.equal((await rows(page))[0].src, fixed);
+  assert.equal(translations.filter((text) => text === fixed).length, 2, 'the corrected text is what is translated');
   assert.deepEqual(errors, []);
   await close();
 });

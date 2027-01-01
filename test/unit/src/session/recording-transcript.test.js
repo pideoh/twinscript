@@ -271,6 +271,34 @@ test('a recording becomes translated lines with times, speakers numbered by thei
   );
 });
 
+test('the replacement rules correct the lines before they are translated; the words stay as they came', async () => {
+  const diarizer = standInDiarizer([
+    ['We', 500, 800, 'spk:A'],
+    ['use', 800, 1000, 'spk:A'],
+    ['twin', 1000, 1300, 'spk:A'],
+    ['script.', 1300, 1700, 'spk:A'],
+    ['Twin', 4000, 4300, 'spk:B'],
+    ['what?', 4300, 4700, 'spk:B'],
+  ]);
+  const result = await transcribeRecording({
+    pieces: [recording(8000)],
+    rate: RATE,
+    langs: [JA, EN],
+    rules: [{ from: 'twin script', to: 'Twinscript' }],
+    diarizer,
+    translator,
+    uid: ids(),
+  });
+  assert.deepEqual(
+    result.segments.map((s) => [s.src, s.tgt]),
+    [
+      ['We use Twinscript.', '訳:We use Twinscript.'],
+      ['Twin what?', '訳:Twin what?'],
+    ],
+  );
+  assert.equal(result.words[2].text, 'twin');
+});
+
 test('a recording in which no speaker could be told apart still gives its lines, without speakers', async () => {
   const diarizer = standInDiarizer([
     ['Hello', 0, 300, ''],

@@ -121,6 +121,8 @@ lines with their times and their speakers, each translated again into the sessio
   the punctuation is taken from the answer, and only where the six characters on each side of a mark are the
   transcript's own, unchanged; the words are always kept as they came. An answer that shares less than half its text
   with the transcript is not used.
+- The corrections registered under [Terms and corrections](./during-a-meeting#terms-and-corrections) (`wrong => right`)
+  are applied to the new lines before they are translated. The same goes for a session made from an audio file.
 - Before it starts, the app says what changes: the wording, number and times of the lines; every line is translated
   again; speakers are labeled again; summaries and answers made earlier are marked as made from an earlier
   transcript; it costs one more pass over the recording and the translations, and more where an answer for a part of

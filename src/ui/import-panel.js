@@ -35,6 +35,7 @@ import { GeminiPunctuator } from '../session/punctuate.js';
 import { transcribeRecording } from '../session/recording-transcript.js';
 import { decodeRecording } from '../session/speaker-audio.js';
 import { giveRecordingConsent } from '../session/speaker-labels.js';
+import { parseVocabulary } from '../speech/vocabulary.js';
 import { translatorFor } from '../translation/translator.js';
 import { addTokens, emptyUsage } from '../usage/usage.js';
 import { followLangChange, followThirdLangChange, LANGS } from './langs.js';
@@ -269,6 +270,7 @@ export function createImportPanel({
         pieces: [{ samples: mine.audio.samples, elapsedStart: 0 }],
         langs,
         otherInto,
+        rules: parseVocabulary(settings.vocabulary).rules,
         diarizer: new GeminiDiarizer({ apiKey }),
         punctuator: new GeminiPunctuator({ apiKey, model: settings.translateModel, onUsage: count('translation') }),
         translator: translatorFor({

@@ -378,7 +378,7 @@ export default {
   'settings.vocabulary': '用語と置き換え',
   'settings.vocabulary.placeholder': 'Twinscript\nツインスクリプト => Twinscript',
   'settings.vocabulary.help':
-    '1行に1つ。用語を書くと聞き取りやすくなります。「誤 => 正」の形で書くと、文字起こしの誤りを置き換えます。',
+    '1行に1つ。用語を書くと聞き取りやすくなります。「誤 => 正」の形で書くと、文字起こしの誤りを置き換えます。録音や音声ファイルから作る文字起こしにも効きます。',
   'settings.fontSize': '文字サイズ',
   'settings.uiLang': '表示言語',
   'settings.uiLang.auto': '自動',

@@ -361,7 +361,8 @@ export default {
   'settings.glossary.placeholder': '例如：专有名词、产品名称、会议主题等',
   'settings.vocabulary': '术语与替换规则',
   'settings.vocabulary.placeholder': 'Twinscript\n双子脚本 => Twinscript',
-  'settings.vocabulary.help': '每行一条。填写术语可提高识别准确度；按“错误 => 正确”的格式填写，可替换转写中的错误。',
+  'settings.vocabulary.help':
+    '每行一条。填写术语可提高识别准确度；按“错误 => 正确”的格式填写，可替换转写中的错误，对由录音或音频文件生成的转写也有效。',
   'settings.fontSize': '字号',
   'settings.uiLang': '界面语言',
   'settings.uiLang.auto': '自动',

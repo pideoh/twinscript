@@ -392,7 +392,7 @@ export default {
   'settings.vocabulary': 'Terms and corrections',
   'settings.vocabulary.placeholder': 'Twinscript\ntwin script => Twinscript',
   'settings.vocabulary.help':
-    'One per line. A term helps the recognizer catch it; a line like “wrong => right” corrects the transcript.',
+    'One per line. A term helps the recognizer catch it; a line like “wrong => right” corrects the transcript, also one made from a recording or an audio file.',
   'settings.fontSize': 'Text size',
   'settings.uiLang': 'Display language',
   'settings.uiLang.auto': 'Auto',
