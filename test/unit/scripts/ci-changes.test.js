@@ -10,8 +10,6 @@ test('Markdown anywhere, the docs, the websites, the license, the forms and the 
     'test/README.md',
     'docs/tuning.md',
     'docs/images/demo.gif',
-    'site/index.html',
-    'site/styles.css',
     'website/index.md',
     'website/build.mjs',
     '.github/workflows/metrics.yml',

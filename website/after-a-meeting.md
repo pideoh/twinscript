@@ -48,8 +48,8 @@ and can be stopped. Here it has answered two questions:
 
 ![The Questions tab with two questions about a meeting, each answer citing the times of the lines it relies on as links](/img/questions.png)
 
-- Answers are written by the translation model from the session's transcript (with speaker names once the speakers are
-  labeled), its summaries and the earlier questions and answers. When the meeting does not contain the answer, the
+- Answers are written by the translation model from the session's transcript (with the names of the speakers, where it has
+  them), its summaries and the earlier questions and answers. When the meeting does not contain the answer, the
   answer says so instead of filling the gap. It is written in the language of the question.
 - An answer gives the time of each line it relies on, such as [00:12:34]. Each time that is in the transcript is a
   link: it opens the Transcript tab at that line and marks it for a moment.
@@ -96,79 +96,45 @@ line and press the pencil at the end of its text, change it, and press Enter or 
 
 ## Rebuilding the transcript from the recording
 
-The transcript made while listening is made fast, and keeps what the live model misheard or missed; nor does it say
-who spoke. After a session with a recording, "Rebuild from recording" (in the header, next to the session's name)
-transcribes the whole recording again with the model that transcribes after the fact (`gemini-3.5-transcribe`) and
-makes the session's lines anew from it: sentence-sized lines with their times and their speakers, each translated
-again into the session's languages.
+The transcript made while listening is written fast: it keeps what was misheard and does not say who spoke. After a
+session with a recording, "Rebuild from recording" (in the header) transcribes the whole recording again and makes the
+lines anew, with their times, their speakers and their translations. The app first shows what will change and asks.
 
-- Up to 8 speakers can be told apart; with three or more the result is less reliable, so check the lines.
-- A recording longer than 25 minutes is analyzed in parts. Each part starts with short clips of the speakers found so
-  far, so that a speaker keeps one label across parts. When that match is not certain, the speakers concerned are left
-  without a label in that part rather than guessed, and the app says so.
-- The model's answer for a part can stop before the end of its speech, or give speakers only for its beginning. The
-  answer is then used as far as it goes, and the rest of the recording is sent again from there. A part that comes
-  back with no speakers at all is asked once more with a different cut; if it still has none, its words are kept
-  without a speaker. At most three such requests are made in a row before a part is taken as it came. When the service
-  cuts an answer off, the part is sent again at half the length, and halved again if needed.
-- Where the transcription model returns speech with too little punctuation for its length (judged on pieces of up to
-  about 300 characters), that piece is sent to the translation model to put punctuation in. Only
-  the punctuation is taken from the answer, and only where the six characters on each side of a mark are the
-  transcript's own, unchanged; the words are always kept as they came. An answer that shares less than half its text
-  with the transcript is not used.
-- The corrections registered under [Terms and corrections](./during-a-meeting#terms-and-corrections) (`wrong => right`)
-  are applied to the new lines before they are translated. The same goes for a session made from an audio file.
-- Before it starts, the app says what changes: the wording, number and times of the lines; every line is translated
-  again; the speakers are told apart; summaries and answers made earlier are marked as made from an earlier
-  transcript; it costs one more pass over the recording and the translations, and more where an answer for a part of
-  the recording stops early and the rest is sent again; the recording is uploaded for it.
-- The recording is sent to Google's Gemini API in parts, each deleted there as soon as it has been analyzed, also when
-  the analysis fails or is cancelled (a file whose upload was interrupted is removed by Google on its own after two
-  days).
-- Lines from a stretch without a recording (recording was turned off for a while) stay as they are, in their place;
-  the confirmation says how many there are. Their speaker stays when it has a name.
-- Progress is shown (uploading and transcribing part 1 of n, adding punctuation where it is missing, then the lines
-  translated so far) and it can be
-  cancelled. Meanwhile the rest of the session can be read, but its speakers cannot be edited and listening to it
-  cannot be started. A cancelled or failed rebuild leaves the session as it was.
-- The new lines replace the old ones all at once, when they and their translations are ready. A line whose translation
-  failed shows its error, as while listening.
-- Speaker names you gave are kept for a speaker who can be matched with certainty to one of the earlier lines'
-  speakers; otherwise the default name is shown. Speakers you added and speakers you corrected on a line are not carried over; the confirmation says so.
-- Lines you corrected are not carried over; the confirmation says how many there are. Corrections to the original
-  transcript are kept with it and come back when you restore it. Those made to a rebuilt transcript are lost when it
-  is rebuilt again or the original is restored.
-- The transcript made while listening (or, for an imported audio file, the one made on import) is kept, with its
-  translations and speakers. "Restore the original transcript" puts it back and drops the rebuilt one. Rebuilding a
-  rebuilt transcript keeps the original one and replaces only the rebuilt one.
-- The session's title, recording and earlier usage stay as they are; what the rebuild used is added.
+What is made anew:
+
+- **Lines**: their wording, number and times. Your [corrections](./during-a-meeting#terms-and-corrections)
+  (`wrong => right`) are applied before the lines are translated.
+- **Speakers**: up to 8 can be told apart; with three or more, check the lines. Where a speaker cannot be told with
+  certainty, the lines are left without one and the app says so.
+- **Names** you gave are kept where the speaker can be matched with certainty; otherwise the default name is shown.
+
+What is not carried over:
+
+- Lines you corrected, speakers you added, and speakers you chose for a line.
+
+What stays:
+
+- The original transcript, with its translations, speakers and corrections. "Restore the original transcript" puts it
+  back and drops the rebuilt one. Rebuilding again replaces only the rebuilt one.
+- Lines from a stretch without a recording (recording was turned off for a while).
+- Summaries and answers made earlier. They are marked as made from an earlier transcript.
+
+It takes one more pass over the recording and a translation of every line ([prices](./pricing)). You can cancel it, and
+a cancelled or failed rebuild leaves the session as it was. Meanwhile the rest of the session can be read, but its
+speakers cannot be edited and listening to it cannot be started. The recording is sent to Google's Gemini API in parts,
+and each part is deleted there as soon as it has been analyzed.
 
 ## Making a session from an audio file
 
 A meeting recorded elsewhere (a recorder, a phone, a download of an online meeting) can be brought in as a session. The
-button beside "New session" opens a file picker. The file is transcribed after the fact, as when a transcript is
-rebuilt (`gemini-3.5-transcribe`, with speakers), and every line is translated.
+button beside "New session" opens a file picker. The file is transcribed with its speakers, as in a rebuild, and every
+line is translated.
 
-- Formats: WAV, MP3, M4A and MP4 (AAC), AAC, FLAC, Ogg and WebM, up to 2 hours and 2000 MB. AIFF and CAF cannot be
-  read. Files in Vorbis (some Ogg and WebM files) are decoded whole and can be at most 1 hour and 500 MB.
-- The languages are chosen in the dialog: two, and an optional third, or one with "Do not translate" (the lines are
-  then not translated), from the same list and with the same rules as in
-  the bottom bar, starting from the ones selected there. They apply to this import and the session it makes; the
-  languages selected in the bottom bar stay as they are until the new session is shown, which, like any session
-  opened, shows its own.
-- Before it starts, the app shows the file's name and length, the languages, and what happens: the file is uploaded to
-  the Gemini API in parts and each upload is deleted after the analysis; the transcript is made with speakers and every
-  line is translated; it costs one pass over the recording with the transcription model and the translation of every
-  line, and more where an answer for a part of the recording stops early and the rest is sent again; the audio is kept in the app as the session's recording, converted to 16 kHz mono (the file itself is not
-  kept).
-- The dialog shows the progress (reading the file, uploading and transcribing part 1 of n, adding punctuation where it
-  is missing, the lines translated so far)
-  and Cancel stops it. Nothing is added until all of it is done: a cancelled or failed import, or closing the app
-  meanwhile, leaves no session and no audio behind. A failure says why (a file that cannot be read, a silent or too
-  short file, no speech found, an API error or the rate limit).
-- The new session is named after the file and dated when it was imported (a file's own date says when it was last
-  copied or converted rather than when the meeting took place); its length is the file's. Its recording is the audio
-  converted to a 16 kHz mono WAV (about 115 MB an hour): it can be downloaded, its speakers labeled again and its
-  transcript rebuilt like any other session's.
-- Lines whose translation failed show their error, as while listening.
+- Formats: WAV, MP3, M4A and MP4 (AAC), AAC, FLAC, Ogg and WebM, up to 2 hours and 2000 MB. Vorbis (some Ogg and WebM
+  files) up to 1 hour and 500 MB. AIFF and CAF cannot be read.
+- Choose the languages in the dialog: two, three, or one with "Do not translate". They apply to this session only.
+- The dialog shows the progress, and Cancel stops it. Nothing is added until all of it is done.
+- The session is named after the file and dated when it was imported. Its recording is the audio converted to 16 kHz
+  mono (about 115 MB an hour); the original file is not kept.
+- It is sent and deleted like a recording, and costs the same as rebuilding a transcript of that length.
 - Not offered while listening.

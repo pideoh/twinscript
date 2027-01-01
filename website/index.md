@@ -122,7 +122,7 @@ You pay Google for what you use. The free tier runs the transcription and transl
 
 | What | Price on the paid tier |
 | --- | --- |
-| Transcription | about $0.009 per minute (about $0.54 per hour) |
+| Transcription | about $0.54 per hour at an ordinary pace |
 | Translation | a small token fee per request |
 | Transcription of recordings (rebuilding, importing) | $2.00 per 1M input tokens (about $0.003 per minute of audio) and $12.00 per 1M output tokens |
 | Summaries and questions | the translation model's token fee |

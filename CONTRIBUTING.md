@@ -46,7 +46,7 @@ workflow passed or was skipped: `test` (the commit and title check, lint and uni
 tests), `unit-other-os` (unit tests on macOS and Windows) and `e2e-desktop` (the browser tests against the desktop
 app on macOS and Windows, each split into four jobs that run a quarter of the test files: `e2e-desktop
 (macos-latest, 1)` to `e2e-desktop (windows-latest, 4)`). When a pull request changes only files those tests cannot
-check (Markdown files, `docs/`, `site/`, `website/`, `LICENSE`, `.claude/`, and under `.github/` the workflows
+check (Markdown files, `docs/`, `website/`, `LICENSE`, `.claude/`, and under `.github/` the workflows
 other than `test.yml`, `dependabot.yml`, the issue and discussion forms and the pull request template), the job
 `changes` says so and the browser tests, `unit-other-os` and `e2e-desktop` are skipped; anything else runs them all
 (`scripts/ci-changes.js`).
@@ -63,7 +63,6 @@ To see the website while editing it (at the address `dev` prints; `run build` bu
 npm --prefix website ci
 npm --prefix website run dev
 ```
-- The rest is in the conventions listed above: where code and tests go, user-visible text, visual design, the desktop app.
 
 ## Issues, discussions and decisions
 
@@ -90,6 +89,7 @@ You do not need write access: fork the repository, work on a branch, and open a 
   fixes to your branch if you leave "Allow edits by maintainers" on.
 - The project board and preview builds are kept by the maintainer; you do not need to do anything for them.
 
+## Commit messages and releases
 
 Pull requests are squash-merged, so the pull request title becomes the commit on `main` and its line in the changelog.
 Commit subjects and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/):
