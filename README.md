@@ -13,7 +13,7 @@ down and shows the translation beside it. The interface is available in English,
 - Two-way: speak in any of the selected languages, with no switching. What is shown is continued, not rewritten.
 - One language works too: the transcript, summaries and questions, without translation.
 - Captions in a window that stays above slides and meeting apps, including full screen.
-- After the meeting: summaries, answers to questions about the meeting, speaker labels, and playback of the recording.
+- After the meeting: summaries, answers to questions about the meeting, who said what, and playback of the recording.
 - No server: the app talks to Google's Gemini API directly, with your own API key, stored encrypted on your computer.
   Sessions, recordings and settings are stored on your computer only.
 - You pay Google for what you use: transcription is about $0.54 an hour on the paid tier, and there is a free tier.
@@ -31,7 +31,7 @@ down and shows the translation beside it. The interface is available in English,
 | [Install](https://pideoh.github.io/twinscript/install) | Which zip to download, opening it the first time, updates |
 | [Get an API key](https://pideoh.github.io/twinscript/api-key) | Creating a Gemini API key, free and paid keys, what to do when it does not work |
 | [During a meeting](https://pideoh.github.io/twinscript/during-a-meeting) | Languages, audio input, captions over other apps, reading aloud, shortcuts, terms and corrections |
-| [After a meeting](https://pideoh.github.io/twinscript/after-a-meeting) | Playback, summaries, questions, speaker labels, rebuilding a transcript, importing an audio file |
+| [After a meeting](https://pideoh.github.io/twinscript/after-a-meeting) | Playback, summaries, questions, rebuilding a transcript with its speakers, importing an audio file |
 | [How it translates](https://pideoh.github.io/twinscript/how-it-translates) | Four habits of a simultaneous interpreter, and how they were measured |
 | [Privacy](https://pideoh.github.io/twinscript/privacy) | What is sent where and when, and how the API key is stored |
 | [Pricing and usage](https://pideoh.github.io/twinscript/pricing) | Prices per feature, and the usage and cost the app shows |
@@ -55,7 +55,7 @@ npm run test:app   # desktop app smoke tests; they open real windows
 ```
 
 The Gemini API is mocked in all the tests, so no API key is needed. `http://localhost:5173/?mock=1` is a demo mode
-that needs no API key either. It shows the same screen as the app, including the controls for speaker labels, rebuilding
+that needs no API key either. It shows the same screen as the app, including the controls for speakers, rebuilding
 a transcript and importing an audio file; pressing one of them says that it needs the real service and is not part of
 the demo. The browser is for development and testing:
 there, PC audio comes from sharing a tab or screen with its audio, an API key is kept in memory only, until the page is

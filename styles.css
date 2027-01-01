@@ -999,18 +999,15 @@ input[type="range"] {
   display: none;
 }
 .summarize .spinner,
-.label-speakers .spinner,
 .rebuild .spinner {
   display: none;
   flex: none;
 }
 .summarize[aria-busy="true"] .icon-rest,
-.label-speakers[aria-busy="true"] .icon-rest,
 .rebuild[aria-busy="true"] .icon-rest {
   display: none;
 }
 .summarize[aria-busy="true"] .spinner,
-.label-speakers[aria-busy="true"] .spinner,
 .rebuild[aria-busy="true"] .spinner {
   display: inline-block;
   animation: spin 1s linear infinite;
@@ -1022,7 +1019,6 @@ input[type="range"] {
 }
 @media (prefers-reduced-motion: reduce) {
   .summarize[aria-busy="true"] .spinner,
-  .label-speakers[aria-busy="true"] .spinner,
   .rebuild[aria-busy="true"] .spinner {
     animation-duration: 3s;
   }

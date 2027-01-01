@@ -741,32 +741,6 @@ export function segmentSpans(segments, timeline) {
   });
 }
 
-/**
- * The speaker of each segment: the one with the most speaking time among the words within its span
- * (words partly inside count with the part inside). Null with no words, a tie, or no span.
- * words: [{ startMs, endMs, speaker }] in audio time.
- */
-export function assignSpeakers(segments, words, timeline) {
-  return segmentSpans(segments, timeline).map((span) => {
-    if (!span) return null;
-    const time = new Map();
-    for (const w of words) {
-      if (w.speaker == null || w.endMs <= span.startMs || w.startMs >= span.endMs) continue;
-      // A word given no length counts a little, so that it is not ignored.
-      const inside = Math.min(w.endMs, span.endMs) - Math.max(w.startMs, span.startMs);
-      time.set(w.speaker, (time.get(w.speaker) ?? 0) + Math.max(inside, 1));
-    }
-    let top = null;
-    let best = 0;
-    let tie = false;
-    for (const [speaker, ms] of time) {
-      if (ms > best) [top, best, tie] = [speaker, ms, false];
-      else if (ms === best) tie = true;
-    }
-    return tie ? null : top;
-  });
-}
-
 // ---------- audio ----------
 
 const samplesOf = (ms, rate) => Math.round((ms * rate) / 1000);

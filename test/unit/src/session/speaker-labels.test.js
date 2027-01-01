@@ -4,14 +4,11 @@ import {
   addSpeaker,
   assignLines,
   canAddSpeaker,
-  canLabel,
   cleanSpeakerName,
   defaultNumber,
   hasLabels,
   MAX_SPEAKER_NAME,
   mergeSpeakers,
-  numberByFirstLine,
-  relabel,
   speakerName,
   speakerOfLines,
 } from '../../../../src/session/speaker-labels.js';
@@ -44,42 +41,12 @@ test('a line without a speaker, or one not in the list, shows no name', () => {
   assert.equal(speakerName({}, 's1', t), '');
 });
 
-const finished = { segments: [{ src: '' }, { src: 'Hello' }], recordings: [{ durationMs: 5000 }] };
-
-test('a stopped session with speech and a recording can be labelled', () => {
-  assert.equal(canLabel(finished, false), true);
-});
-
-test('speakers cannot be labelled while listening, without speech or without a recording', () => {
-  assert.equal(canLabel(finished, true), false);
-  assert.equal(canLabel({ ...finished, segments: [{ src: '' }] }, false), false);
-  assert.equal(canLabel({ ...finished, recordings: [] }, false), false);
-  assert.equal(canLabel({ ...finished, recordings: [{ durationMs: 0 }] }, false), false);
-});
-
-test('labelling is offered by the same rule in the demo: what the screen offers does not depend on the mode', () => {
-  // A third argument (the demo flag the rule once took) changes nothing.
-  assert.equal(canLabel(finished, false, true), true);
-  assert.equal(canLabel(finished, true, true), false);
-});
+const _finished = { segments: [{ src: '' }, { src: 'Hello' }], recordings: [{ durationMs: 5000 }] };
 
 test('a speaker name is kept on one line,trimmed and cut to the longest name allowed', () => {
   assert.equal(cleanSpeakerName('  Aiko \n Tanaka\t'), 'Aiko Tanaka');
   assert.equal(cleanSpeakerName('   '), '');
   assert.equal(cleanSpeakerName('x'.repeat(MAX_SPEAKER_NAME + 5)).length, MAX_SPEAKER_NAME);
-});
-
-test('speakers are numbered by their first line and a speaker without lines is left out', () => {
-  const { segmentSpeakers, speakers } = numberByFirstLine(['B', null, 'A', 'B', undefined, 'A']);
-  assert.deepEqual(segmentSpeakers, ['s1', undefined, 's2', 's1', undefined, 's2']);
-  assert.deepEqual(speakers, [
-    { id: 's1', name: '' },
-    { id: 's2', name: '' },
-  ]);
-});
-
-test('when no line could be given a speaker, the session has an empty list of speakers', () => {
-  assert.deepEqual(numberByFirstLine([null, null]), { segmentSpeakers: [undefined, undefined], speakers: [] });
 });
 
 // ---------- Corrections by hand ----------
@@ -184,48 +151,4 @@ test('merges chosen together follow each other and never lose lines in a loop', 
   ]);
   assert.deepEqual(lineIds(loop), ['s2', 's2']);
   assert.deepEqual(ids(loop), ['s2']);
-});
-
-test('labelling again keeps the lines of speakers added by hand and replaces the rest', () => {
-  const sess = session(
-    ['s1', 's3', 's2', 's3', 's1'],
-    [
-      { id: 's1', name: 'Aiko' },
-      { id: 's2', name: '' },
-      { id: 's3', name: 'Carol', byHand: true },
-      { id: 's4', name: 'Gone', byHand: true },
-    ],
-  );
-  // The service hears B, A, B, A, A; the hand-made lines (1 and 3) keep Carol.
-  const count = relabel(sess, ['B', 'A', 'B', 'A', 'A'], { uncertain: true, model: 'm2', now: 9 });
-  assert.equal(count, 2, 'speakers found by the service on the other lines');
-  assert.deepEqual(lineIds(sess), ['s1', 's3', 's1', 's3', 's2']);
-  assert.deepEqual(sess.speakerLabels, {
-    speakers: [
-      { id: 's1', name: '' },
-      { id: 's2', name: '' },
-      { id: 's3', name: 'Carol', byHand: true },
-    ],
-    madeAt: 9,
-    uncertain: true,
-    model: 'm2',
-  });
-});
-
-test('labelling again renumbers a speaker added by hand after the speakers found', () => {
-  const sess = session([null, 's1'], [{ id: 's1', name: 'Dan', byHand: true }]);
-  delete sess.speakerLabels.madeAt;
-  relabel(sess, ['A', 'B'], { uncertain: false, model: 'm', now: 5 });
-  assert.deepEqual(lineIds(sess), ['s1', 's2']);
-  assert.deepEqual(sess.speakerLabels.speakers, [
-    { id: 's1', name: '' },
-    { id: 's2', name: 'Dan', byHand: true },
-  ]);
-});
-
-test('labelling a session for the first time is numbering the speakers found', () => {
-  const sess = { segments: [{ src: 'a' }, { src: 'b' }, { src: 'c' }] };
-  relabel(sess, ['B', null, 'A'], { uncertain: false, model: 'm', now: 3 });
-  assert.deepEqual(lineIds(sess), ['s1', null, 's2']);
-  assert.deepEqual(ids(sess), ['s1', 's2']);
 });

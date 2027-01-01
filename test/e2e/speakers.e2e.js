@@ -1,17 +1,16 @@
-// Browser tests: speaker labels made after a session from its recording, with every Gemini endpoint
-// mocked (upload, file state, analysis, deletion) and a recording written to the app's storage.
+// Browser tests: the speakers on a session's lines: named, corrected by hand, added, merged, exported
+// and summarized, on sessions written to the app's storage. Where the speakers come from, a transcript
+// made from the recording, is in rebuild.e2e.js and import.e2e.js.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   download,
   lineSpeakers,
-  mockSpeakers,
   mockSummary,
   RECORDED_LINES,
   reload,
   saved,
-  seededAnswer,
   seedRecordedSession,
   setup,
   showTab,
@@ -20,23 +19,34 @@ import {
 
 const { openApp } = setup();
 
-// Answers every confirm() with `answer` and keeps what was asked.
-function confirms(page, answer = true) {
-  const asked = [];
-  page.on('dialog', (dialog) => {
-    asked.push(dialog.message());
-    if (answer) dialog.accept();
-    else dialog.dismiss();
-  });
-  return asked;
-}
-const labelled = (page) =>
-  page.waitForFunction(
-    () =>
-      document.getElementById('labelSpeakers').getAttribute('aria-busy') === 'false' &&
-      !document.getElementById('editSpeakers').hidden,
-  );
-const toastText = (page) => page.textContent('#toast');
+// A recorded session already labelled: Aiko and Ben taking turns.
+const LABELLED = {
+  lines: RECORDED_LINES.map((line, i) => ({ ...line, speaker: i % 2 ? 's2' : 's1' })),
+  extra: {
+    speakerLabels: {
+      speakers: [
+        { id: 's1', name: 'Aiko' },
+        { id: 's2', name: 'Ben' },
+      ],
+      madeAt: 1,
+      uncertain: false,
+      model: 'm',
+    },
+  },
+};
+// The same as the speakers are before anyone named them.
+const UNNAMED = {
+  ...LABELLED,
+  extra: {
+    speakerLabels: {
+      ...LABELLED.extra.speakerLabels,
+      speakers: [
+        { id: 's1', name: '' },
+        { id: 's2', name: '' },
+      ],
+    },
+  },
+};
 async function readDownload(page, click) {
   const file = await download(page, click);
   let text = '';
@@ -44,48 +54,10 @@ async function readDownload(page, click) {
   return text;
 }
 
-test('a recorded session gets speaker labels on its lines; they can be renamed, corrected, exported and summarized', async () => {
+test('speakers can be renamed and corrected; transcripts exported and summaries made carry them', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  await seedRecordedSession(page);
-  const asked = confirms(page);
-  const service = await mockSpeakers(page);
-  assert.ok(await page.isVisible('#labelSpeakers'));
-  assert.equal(await page.textContent('#labelSpeakers'), '話者を識別');
-  assert.equal(await page.getAttribute('#editSpeakers', 'aria-pressed'), 'false', 'no speakers to edit yet');
-  assert.ok(await page.locator('#log .seg .speaker').first().isHidden(), 'no speaker column before labelling');
-
-  await page.click('#labelSpeakers');
-  await labelled(page);
-  assert.equal(asked.length, 1);
-  assert.match(asked[0], /録音を Google（Gemini API）にアップロード/);
-  assert.match(asked[0], /解析が終わるとすぐに削除/);
+  await seedRecordedSession(page, UNNAMED);
   assert.deepEqual(await lineSpeakers(page), ['話者1', '話者2', '話者1', '話者2']);
-  assert.match(await toastText(page), /話者を識別しました（2人）/);
-
-  // One upload of a 16 kHz mono WAV of the whole recording, analysed and then deleted.
-  assert.equal(service.uploads.length, 1);
-  const start = service.uploads[0].headers;
-  assert.equal(start['x-goog-upload-header-content-type'], 'audio/wav');
-  assert.equal(Number(start['x-goog-upload-header-content-length']), 44 + 20 * 16_000 * 2);
-  assert.equal(start['x-goog-api-key'], 'test-key');
-  assert.equal(service.analyses.length, 1);
-  assert.equal(service.analyses[0].model, 'models/gemini-3.5-transcribe');
-  assert.equal(service.analyses[0].generation_config.transcription_config.mode.diarization_mode, 'speaker');
-  assert.deepEqual(service.deleted, ['files/f1']);
-
-  // Stored with the session: an id per line, the list of speakers in the metadata.
-  await saved(page);
-  let [stored] = await storedSessions(page);
-  assert.deepEqual(
-    stored.segments.map((s) => s.speaker),
-    ['s1', 's2', 's1', 's2'],
-  );
-  assert.deepEqual(stored.speakerLabels.speakers, [
-    { id: 's1', name: '' },
-    { id: 's2', name: '' },
-  ]);
-  assert.equal(stored.speakerLabels.uncertain, false);
-  assert.equal(stored.usage.diarization['gemini-3.5-transcribe'].requests, 1);
 
   // Rename from the summary bar: the name applies to every line of that speaker.
   await page.click('#editSpeakers');
@@ -110,7 +82,7 @@ test('a recorded session gets speaker labels on its lines; they can be renamed, 
   await page.click('#speakerSave');
   assert.deepEqual(await lineSpeakers(page), ['Aiko', '話者2', 'Aiko', 'Aiko']);
   await saved(page);
-  [stored] = await storedSessions(page);
+  const [stored] = await storedSessions(page);
   assert.equal(stored.segments[3].speaker, 's1');
   assert.equal(stored.speakerLabels.speakers[0].name, 'Aiko');
 
@@ -118,7 +90,6 @@ test('a recorded session gets speaker labels on its lines; they can be renamed, 
   await reload(page);
   await page.waitForFunction(() => document.querySelectorAll('#log .seg .speaker-name').length === 4);
   assert.deepEqual(await lineSpeakers(page), ['Aiko', '話者2', 'Aiko', 'Aiko']);
-  await mockSpeakers(page);
 
   // Exports carry the speakers.
   await page.click('#export');
@@ -146,114 +117,11 @@ test('a recorded session gets speaker labels on its lines; they can be renamed, 
   assert.match(transcript, /\[00:00:06\] 話者2: Yes, I will send the report on Friday\./);
   assert.match(requests[0].systemInstruction.parts[0].text, /name of its speaker/);
   assert.ok(await page.isHidden('#summaryStale'));
-
-  // Labelling again asks first (not for the upload again) and replaces names and corrections.
-  await showTab(page, 'transcript');
-  await page.click('#labelSpeakers');
-  await labelled(page);
-  assert.equal(asked.length, 2);
-  assert.match(asked[1], /もう一度識別しますか/);
-  assert.deepEqual(await lineSpeakers(page), ['話者1', '話者2', '話者1', '話者2']);
-  await showTab(page, 'summary');
-  assert.ok(await page.isVisible('#summaryStale'), 'the summary was made before these labels');
-  assert.equal(await page.getAttribute('#summaryStale', 'title'), 'この要約の作成後に話者が識別されました');
-
-  // The usage dialog has a row of its own for them, priced with the transcription model.
-  await page.click('#openUsage');
-  const rows = await page
-    .locator('#usageSession tr')
-    .evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent)));
-  assert.deepEqual(rows[3], ['話者の識別', '', '2', '1,000', '2,400', '$0.031']);
-  await page.click('#usageDialog .dialog-footer button');
   assert.deepEqual(errors, []);
   await close();
 });
 
-test('the upload is deleted also when the analysis fails, and the error is reported', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  await seedRecordedSession(page);
-  confirms(page);
-  const service = await mockSpeakers(page, {
-    analyze: () => ({ status: 500, body: { error: { code: 500, message: 'Internal error' } } }),
-  });
-  await page.click('#labelSpeakers');
-  await page.waitForFunction(() => document.getElementById('toast').dataset.variant === 'critical');
-  assert.equal(await toastText(page), '話者を識別できませんでした: 話者の解析エラー (500): Internal error');
-  assert.deepEqual(service.deleted, ['files/f1']);
-  assert.equal(await page.getAttribute('#editSpeakers', 'aria-pressed'), 'false', 'no labels');
-  assert.equal(await page.getAttribute('#labelSpeakers', 'aria-busy'), 'false');
-  assert.ok(await page.locator('#log .seg .speaker').first().isHidden());
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('a cut-off answer that is cut off again is an error; every upload is deleted', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  await seedRecordedSession(page);
-  confirms(page);
-  const service = await mockSpeakers(page, { analyze: () => ({ body: seededAnswer({ status: 'incomplete' }) }) });
-  await page.click('#labelSpeakers');
-  await page.waitForFunction(() => document.getElementById('toast').dataset.variant === 'critical');
-  assert.match(await toastText(page), /短く区切っても、解析が途中で終わりました/);
-  assert.equal(service.analyses.length, 2, 'a recording this short is sent once more as it is');
-  assert.deepEqual(service.deleted, ['files/f1', 'files/f2']);
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('labelling shows its progress and can be cancelled, which deletes the upload', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  await seedRecordedSession(page);
-  confirms(page);
-  let release;
-  const held = new Promise((r) => {
-    release = r;
-  });
-  const service = await mockSpeakers(page, {
-    analyze: async () => {
-      await held;
-      return { body: seededAnswer() };
-    },
-  });
-  await page.click('#labelSpeakers');
-  await page.waitForFunction(() => document.getElementById('speakersStatus').textContent.includes('解析'));
-  assert.equal(await page.textContent('#speakersStatus'), 'パート 1/1 を解析しています…');
-  assert.equal(await page.getAttribute('#labelSpeakers', 'aria-busy'), 'true');
-  assert.ok(await page.isVisible('#cancelSpeakers'));
-  await page.click('#cancelSpeakers');
-  await page.waitForFunction(() => document.getElementById('toast').textContent === '話者の識別を中止しました。');
-  release();
-  await page.waitForFunction(() => document.getElementById('cancelSpeakers').hidden);
-  assert.deepEqual(service.deleted, ['files/f1']);
-  assert.equal(await page.getAttribute('#editSpeakers', 'aria-pressed'), 'false', 'no labels');
-  assert.equal(await page.textContent('#speakersStatus'), '');
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('the upload is explained once; declining sends nothing and asks again next time', async () => {
-  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  await seedRecordedSession(page);
-  const service = await mockSpeakers(page);
-  const declined = [];
-  page.once('dialog', (dialog) => {
-    declined.push(dialog.message());
-    dialog.dismiss();
-  });
-  await page.click('#labelSpeakers');
-  assert.equal(declined.length, 1);
-  assert.equal(await page.getAttribute('#labelSpeakers', 'aria-busy'), 'false', 'nothing started');
-  assert.equal(service.uploads.length, 0);
-  const asked = confirms(page);
-  await page.click('#labelSpeakers');
-  await labelled(page);
-  assert.equal(asked.length, 1, 'asked again, since it was declined');
-  assert.equal(service.uploads.length, 1);
-  assert.deepEqual(errors, []);
-  await close();
-});
-
-test('a session without a recording offers no speaker labels', async () => {
+test('a session without a recording cannot be rebuilt, but speakers can be added by hand', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
   await seedRecordedSession(page);
   await page.evaluate(() => {
@@ -275,7 +143,7 @@ test('a session without a recording offers no speaker labels', async () => {
   });
   await reload(page);
   await page.waitForSelector('#summary:not([hidden])', { state: 'attached' });
-  assert.ok(await page.isHidden('#labelSpeakers'));
+  assert.ok(await page.isHidden('#rebuild'));
   assert.ok(await page.isVisible('#editSpeakers'), 'speakers can still be added by hand');
   assert.deepEqual(errors, []);
   await close();
@@ -283,34 +151,15 @@ test('a session without a recording offers no speaker labels', async () => {
 
 // ---------- Corrections by hand ----------
 
-// A recorded session already labelled: Aiko and Ben taking turns.
-const LABELLED = {
-  lines: RECORDED_LINES.map((line, i) => ({ ...line, speaker: i % 2 ? 's2' : 's1' })),
-  extra: {
-    speakerLabels: {
-      speakers: [
-        { id: 's1', name: 'Aiko' },
-        { id: 's2', name: 'Ben' },
-      ],
-      madeAt: 1,
-      uncertain: false,
-      model: 'm',
-    },
-  },
-};
 const lineButton = (n) => `#log .seg >> nth=${n} >> .speaker`;
 const editorOpen = (page) => page.waitForSelector('#speakerDialog[open]');
 const editorClosed = (page) => page.waitForSelector('#speakerDialog:not([open])', { state: 'attached' });
 const inRange = (page) =>
   page.locator('#log .seg').evaluateAll((nodes) => nodes.map((n) => n.classList.contains('in-range')));
 
-test('a speaker added by hand from a line is listed and exported like the others, and keeps its lines when labelling again', async () => {
+test('a speaker added by hand from a line is listed, renamed and exported like the others', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  await seedRecordedSession(page);
-  const asked = confirms(page);
-  await mockSpeakers(page);
-  await page.click('#labelSpeakers');
-  await labelled(page);
+  await seedRecordedSession(page, UNNAMED);
 
   await page.click(lineButton(3));
   await editorOpen(page);
@@ -330,7 +179,7 @@ test('a speaker added by hand from a line is listed and exported like the others
   await editorClosed(page);
   assert.deepEqual(await lineSpeakers(page), ['話者1', '話者2', '話者1', 'Carol']);
   await saved(page);
-  let [stored] = await storedSessions(page);
+  const [stored] = await storedSessions(page);
   assert.deepEqual(stored.speakerLabels.speakers[2], { id: 's3', name: 'Carol', byHand: true });
 
   // Offered for other lines, renamed in the editor, and exported.
@@ -350,19 +199,6 @@ test('a speaker added by hand from a line is listed and exported like the others
   const txt = await readDownload(page, () => page.click('#exportTranscript'));
   assert.match(txt, /\[00:00:16\] Carol T\.: It is on track\./);
   await page.keyboard.press('Escape');
-
-  // Labelling again: the service hears 話者2 on the last line, but it stays with Carol.
-  await page.click('#labelSpeakers');
-  await labelled(page);
-  assert.match(asked.at(-1), /追加した話者に割り当てた行は、その話者のままです/);
-  assert.deepEqual(await lineSpeakers(page), ['話者1', '話者2', '話者1', 'Carol T.']);
-  assert.match(await toastText(page), /話者を識別しました（2人）/);
-  await saved(page);
-  [stored] = await storedSessions(page);
-  assert.deepEqual(
-    stored.segments.map((s) => s.speaker),
-    ['s1', 's2', 's1', 's3'],
-  );
   assert.deepEqual(errors, []);
   await close();
 });

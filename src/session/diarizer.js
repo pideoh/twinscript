@@ -224,9 +224,8 @@ export class GeminiDiarizer {
  * speakers.js: answerCoverage, takeAnswer, answerStep); every request is counted through onUsage,
  * and the number of parts in onProgress grows when that happens. Parts are at most `maxMs` long,
  * less after an answer cut off or taken short (speakers.js: nextPartMax, with `shortAnswerFactor`).
- * Every upload is deleted, also when a request fails or `signal` aborts. requireSpeakers: false
- * accepts a recording in which no word could be given a speaker (for a transcript, which needs the
- * words more than the speakers).
+ * Every upload is deleted, also when a request fails or `signal` aborts. A
+ * recording in which no word could be given a speaker is accepted; one without words is an error.
  * Resolves with { speakers: [{ id, name }], words: [{ startMs, endMs, speaker, text, space? }], uncertain },
  * the words in audio time; speaker null: unknown.
  */
@@ -241,7 +240,6 @@ export async function labelSpeakers({
   maxMs = PART_MAX_MS,
   overlapMs = OVERLAP_MS,
   shortAnswerFactor = SHORT_ANSWER_FACTOR,
-  requireSpeakers = true,
 }) {
   const totalMs = Math.floor(piecesMs(pieces, rate));
   if (totalMs <= 0) throw new MessageError('error.speakersNoAudio');
@@ -382,9 +380,7 @@ export async function labelSpeakers({
     if (endMs >= totalMs) break;
     startMs = endMs - overlapMs;
   }
-  if (requireSpeakers ? !words.some((w) => w.speaker != null) : !words.length) {
-    throw new MessageError('error.speakersNone');
-  }
+  if (!words.length) throw new MessageError('error.speakersNone');
   const numbered = numberSpeakers(words);
   return { speakers: numbered.speakers, words: numbered.words, uncertain };
 }

@@ -5,7 +5,6 @@ import { linesFromWords } from '../../../../src/session/recording-transcript.js'
 import {
   answerCoverage,
   answerStep,
-  assignSpeakers,
   CLIP_GAP_MS,
   CLIP_MS,
   CUT_MARGIN_MS,
@@ -33,7 +32,6 @@ import {
   recordingTimeline,
   referenceLayout,
   resolvePart,
-  SEGMENT_LEAD_MS,
   SHORT_ANSWER_FACTOR,
   SILENCE_LEVEL,
   STOP_GAP_MS,
@@ -695,20 +693,7 @@ test('a speaker first heard in a later part is a new speaker', async () => {
 
 // ---------- segments ----------
 
-test('each line gets the speaker with the most speaking time in its span of the recording', () => {
-  const timeline = recordingTimeline([{ elapsedStart: 0, durationMs: 30_000 }]);
-  const lead = SEGMENT_LEAD_MS;
-  const segments = [{ elapsed: lead }, { elapsed: 10_000 + lead }, { elapsed: 20_000 + lead }];
-  const words = [
-    said('s1', 0, 6000),
-    said('s2', 6000, 10_000), // less than s1 in the first line
-    said('s2', 10_000, 15_000),
-    said('s1', 15_000, 20_000), // as long as s2: a tie
-  ];
-  assert.deepEqual(assignSpeakers(segments, words, timeline), ['s1', null, null]);
-});
-
-test('lines outside every recording get no speaker, and later recordings are found by their start', () => {
+test('lines outside every recording have no span, and later recordings are found by their start', () => {
   // Recorded from 0 to 10 s and, after a stop and a start without recording, from 20 s to 30 s of
   // the session's time; in audio time the second recording follows the first at 10 s.
   const timeline = recordingTimeline([
@@ -723,14 +708,6 @@ test('lines outside every recording get no speaker, and later recordings are fou
     { startMs: 11_000, endMs: 20_000 },
     null,
   ]);
-  const words = [said('s1', 3000, 5000), said('s2', 12_000, 15_000)];
-  assert.deepEqual(assignSpeakers(segments, words, timeline), ['s1', null, 's2', null]);
-});
-
-test('a line with no words in its span has no speaker', () => {
-  const timeline = recordingTimeline([{ elapsedStart: 0, durationMs: 20_000 }]);
-  assert.deepEqual(assignSpeakers([{ elapsed: 5000 }], [said(null, 4000, 6000)], timeline), [null]);
-  assert.deepEqual(assignSpeakers([{ elapsed: 5000 }], [], timeline), [null]);
 });
 
 // ---------- WAV ----------

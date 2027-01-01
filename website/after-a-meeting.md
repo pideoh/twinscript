@@ -1,6 +1,6 @@
 ---
 title: After a meeting
-description: Sessions and downloads, playing a recording, summaries, questions about a meeting, speaker labels, correcting a line, rebuilding a transcript, and making a session from an audio file.
+description: Sessions and downloads, playing a recording, summaries, questions about a meeting, speakers, correcting a line, rebuilding from the recording, and making a session from an audio file.
 ---
 
 # After a meeting
@@ -11,10 +11,10 @@ description: Sessions and downloads, playing a recording, summaries, questions a
 - The download button exports the transcript with a timeline (text / Markdown table / CSV / SRT subtitles; source and
   translation, source only, or translation only) and the recordings.
 
-Here a recorded session is open, with the speakers' names on its lines and its actions in the header (Speakers, Label
-speakers, Rebuild transcript, Download), and the player of its recording at the bottom of the Transcript tab:
+Here a recorded session is open, with the speakers' names on its lines and its actions in the header (Speakers, Rebuild
+from recording, Download), and the player of its recording at the bottom of the Transcript tab:
 
-![A recorded session between two people: earlier sessions in the list on the left, each line with its time, its speaker's name, the text and its translation, in the header Speakers, Label speakers, Rebuild transcript and Download, and under the transcript the player of the recording](/img/recorded-session.png)
+![A recorded session between two people: earlier sessions in the list on the left, each line with its time, its speaker's name, the text and its translation, in the header Speakers, Rebuild from recording and Download, and under the transcript the player of the recording](/img/recorded-session.png)
 
 ## Playing a recording
 
@@ -59,16 +59,12 @@ and can be stopped. Here it has answered two questions:
   middle; the answer then carries a note that it is based on only part of the meeting. An answer that reaches the
   length limit of an answer carries a note that it was cut short. The limits are on the [Limitations](./limits) page.
 
-## Speaker labels
+## Speakers
 
-After a session, "Label speakers" (in the header, next to the session's name) tells the speakers apart from the
-session's recording and labels each line of the transcript with its speaker: "Speaker 1", "Speaker 2", … in the order
-they first speak. Only sessions with a recording can be labeled.
+A transcript made from a recording has the speaker on each line: "Speaker 1", "Speaker 2", … in the order they first
+speak. That is the case for a session you [rebuild from its recording](#rebuilding-the-transcript-from-the-recording)
+and for one made from an audio file. While listening, speakers are not told apart.
 
-- The recording is uploaded to Google's Gemini API for this (`gemini-3.5-transcribe`) and deleted there as soon as it
-  has been analyzed, also when the analysis fails or is cancelled (a file whose upload was interrupted is removed by
-  Google on its own after two days). The app explains this and asks once before the first use.
-- Progress is shown per step (preparing the audio, uploading, analyzing part 1 of n) and it can be cancelled.
 - "Speakers" opens the names: a name applies to every line of that speaker in the session. A speaker can also be
   merged into another there: all its lines move to that speaker. Activating the name on a line opens the same editor,
   where that line's speaker can be corrected (or set to none).
@@ -78,22 +74,11 @@ they first speak. Only sessions with a recording can be labeled.
   range, which is chosen by activating its speaker (before or after the first one). The lines between are marked and
   the same choices open for all of them. Escape or the bar's Cancel ends the choice.
 - A speaker left with no lines is removed from the list.
-- A session that has not been labeled, or has no recording, can get speakers by hand too: "Speakers" then shows the
+- A session whose speakers were not told apart, or that has no recording, can get speakers by hand too: "Speakers" then shows the
   speaker space on each line, where the first speaker is added.
-- Summaries made afterwards name who said, decided or will do what; a summary made before the labels is marked
+- Summaries made afterwards name who said, decided or will do what; a summary made before is marked
   outdated. Downloads carry the speaker: before the text in `.txt` and `.srt`, in a column of its own in `.md` and
   `.csv`.
-- Up to 8 speakers can be told apart; with three or more the result is less reliable, so check the lines.
-- A recording longer than 25 minutes is analyzed in parts. Each part starts with short clips of the speakers found so
-  far, so that a speaker keeps one label across parts. When that match is not certain, the speakers concerned are left
-  without a label in that part rather than guessed, and the editor says so.
-- The model's answer for a part can stop before the end of its speech, or give speakers only for its beginning. The
-  answer is then used as far as it goes, and the rest of the recording is sent again from there. A part that comes
-  back with no speakers at all is asked once more with a different cut; if it still has none, its words are kept
-  without a speaker. At most three such requests are made in a row before a part is taken as it came. When the service
-  cuts an answer off, the part is sent again at half the length, and halved again if needed.
-- Labeling again replaces the labels, names and corrections, after asking. Lines given to a speaker you added keep
-  that speaker.
 
 ## Correcting a line
 
@@ -111,11 +96,21 @@ line and press the pencil at the end of its text, change it, and press Enter or 
 
 ## Rebuilding the transcript from the recording
 
-The transcript made while listening is made fast, and keeps what the live model misheard or missed. After a session
-with a recording, "Rebuild transcript" (next to "Label speakers") transcribes the recording again with the model
-that transcribes after the fact (`gemini-3.5-transcribe`) and makes the session's lines anew from it: sentence-sized
-lines with their times and their speakers, each translated again into the session's languages.
+The transcript made while listening is made fast, and keeps what the live model misheard or missed; nor does it say
+who spoke. After a session with a recording, "Rebuild from recording" (in the header, next to the session's name)
+transcribes the whole recording again with the model that transcribes after the fact (`gemini-3.5-transcribe`) and
+makes the session's lines anew from it: sentence-sized lines with their times and their speakers, each translated
+again into the session's languages.
 
+- Up to 8 speakers can be told apart; with three or more the result is less reliable, so check the lines.
+- A recording longer than 25 minutes is analyzed in parts. Each part starts with short clips of the speakers found so
+  far, so that a speaker keeps one label across parts. When that match is not certain, the speakers concerned are left
+  without a label in that part rather than guessed, and the app says so.
+- The model's answer for a part can stop before the end of its speech, or give speakers only for its beginning. The
+  answer is then used as far as it goes, and the rest of the recording is sent again from there. A part that comes
+  back with no speakers at all is asked once more with a different cut; if it still has none, its words are kept
+  without a speaker. At most three such requests are made in a row before a part is taken as it came. When the service
+  cuts an answer off, the part is sent again at half the length, and halved again if needed.
 - Where the transcription model returns speech with too little punctuation for its length (judged on pieces of up to
   about 300 characters), that piece is sent to the translation model to put punctuation in. Only
   the punctuation is taken from the answer, and only where the six characters on each side of a mark are the
@@ -124,11 +119,14 @@ lines with their times and their speakers, each translated again into the sessio
 - The corrections registered under [Terms and corrections](./during-a-meeting#terms-and-corrections) (`wrong => right`)
   are applied to the new lines before they are translated. The same goes for a session made from an audio file.
 - Before it starts, the app says what changes: the wording, number and times of the lines; every line is translated
-  again; speakers are labeled again; summaries and answers made earlier are marked as made from an earlier
+  again; the speakers are told apart; summaries and answers made earlier are marked as made from an earlier
   transcript; it costs one more pass over the recording and the translations, and more where an answer for a part of
   the recording stops early and the rest is sent again; the recording is uploaded for it.
-- The recording is sent in parts and deleted from the Gemini API after each analysis, as for speaker labels; agreeing
-  here also covers speaker labels, and the reverse.
+- The recording is sent to Google's Gemini API in parts, each deleted there as soon as it has been analyzed, also when
+  the analysis fails or is cancelled (a file whose upload was interrupted is removed by Google on its own after two
+  days).
+- Lines from a stretch without a recording (recording was turned off for a while) stay as they are, in their place;
+  the confirmation says how many there are. Their speaker stays when it has a name.
 - Progress is shown (uploading and transcribing part 1 of n, adding punctuation where it is missing, then the lines
   translated so far) and it can be
   cancelled. Meanwhile the rest of the session can be read, but its speakers cannot be edited and listening to it
@@ -136,7 +134,7 @@ lines with their times and their speakers, each translated again into the sessio
 - The new lines replace the old ones all at once, when they and their translations are ready. A line whose translation
   failed shows its error, as while listening.
 - Speaker names you gave are kept for a speaker who can be matched with certainty to one of the earlier lines'
-  speakers; otherwise the default name is shown. Speakers you added are not carried over; the confirmation says so.
+  speakers; otherwise the default name is shown. Speakers you added and speakers you corrected on a line are not carried over; the confirmation says so.
 - Lines you corrected are not carried over; the confirmation says how many there are. Corrections to the original
   transcript are kept with it and come back when you restore it. Those made to a rebuilt transcript are lost when it
   is rebuilt again or the original is restored.
@@ -162,7 +160,7 @@ rebuilt (`gemini-3.5-transcribe`, with speakers), and every line is translated.
   the Gemini API in parts and each upload is deleted after the analysis; the transcript is made with speakers and every
   line is translated; it costs one pass over the recording with the transcription model and the translation of every
   line, and more where an answer for a part of the recording stops early and the rest is sent again; the audio is kept in the app as the session's recording, converted to 16 kHz mono (the file itself is not
-  kept). Agreeing here also covers speaker labels and rebuilding.
+  kept).
 - The dialog shows the progress (reading the file, uploading and transcribing part 1 of n, adding punctuation where it
   is missing, the lines translated so far)
   and Cancel stops it. Nothing is added until all of it is done: a cancelled or failed import, or closing the app

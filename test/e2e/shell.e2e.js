@@ -136,7 +136,6 @@ test('the controls that need a session wait for the saved sessions, and work aft
     'summaryCopy',
     'summaryDownload',
     'summaryDelete',
-    'labelSpeakers',
     'editSpeakers',
     'speakerSave',
   ];

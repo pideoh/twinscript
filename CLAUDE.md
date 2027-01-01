@@ -17,7 +17,7 @@ browser, which is used for development and the browser tests. Usage and pricing 
 | `src/app.js` | The entry: wires the parts together (startup, start and stop, opening a session). It does not grow |
 | `src/speech/` | Capture, recognition (Gemini Live), segmentation into sentences, vocabulary |
 | `src/translation/` | Translation, when the sentence in progress is translated (pacing), script hints, reading aloud |
-| `src/session/` | After a meeting: summaries and templates, speaker labels, Markdown, export |
+| `src/session/` | After a meeting: summaries and templates, transcripts made from a recording, speakers, Markdown, export |
 | `src/storage/` | IndexedDB (sessions, segments, summaries, audio), settings, the API key |
 | `src/usage/` | Usage records, the price table, daily totals |
 | `src/ui/` | Parts of the screen, i18n and message catalogs (`locales/`), icons, languages offered |

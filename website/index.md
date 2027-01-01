@@ -36,7 +36,7 @@ features:
     link: /during-a-meeting
     linkText: During a meeting
   - title: After the meeting
-    details: Summaries, answers to questions about the meeting, speaker labels, and playback of the recording.
+    details: Summaries, answers to questions about the meeting, who said what, and playback of the recording.
     link: /after-a-meeting
     linkText: After a meeting
 ---
@@ -57,7 +57,7 @@ features:
 
 **Limits**
 
-- Speaker labels, rebuilding the transcript and questions work only after a session, not while listening.
+- Telling speakers apart, rebuilding the transcript and questions work only after a session, not while listening.
 - Answers come from the transcript, so what was misheard is answered as heard; check a cited line when it matters.
 - The app is not notarized by Apple or signed with a Windows publisher certificate, so the system warns the first time.
 - On Gemini's free tier, what you send is used to improve Google's products. Use a paid key for confidential meetings.
@@ -70,7 +70,7 @@ features:
 
 - [Install it](./install): which zip to download, and how to open it the first time on macOS and Windows.
 - [Get an API key](./api-key): create a Gemini API key in Google AI Studio, step by step.
-- [See what it does after a meeting](./after-a-meeting): playback, summaries, questions, speaker labels, rebuilding a transcript, importing an audio file.
+- [See what it does after a meeting](./after-a-meeting): playback, summaries, questions, rebuilding a transcript with its speakers, importing an audio file.
 - [Read how it translates](./how-it-translates): four habits of a simultaneous interpreter, and how they were measured.
 - [Build from source](https://github.com/pideoh/twinscript#development): run the desktop app, build the zips and run the tests.
 
@@ -95,11 +95,10 @@ A meeting in three languages: every sentence is translated into the other two, e
 - Plays a session's recording, marking the line being spoken; pressing a line's time plays from there.
 - Summarizes a session with a template, at the length and in the language you choose.
 - Answers questions about the meeting, citing the lines of the transcript it relies on.
-- Tells the speakers apart from the recording and labels each line with who said it.
 - Makes the transcript again from the recording, with speakers and translations, keeping the one made while listening.
 - Makes a session from an audio file recorded elsewhere, with speakers and translations.
 
-![A recorded session between two people: earlier sessions in the list on the left, each line with its time, its speaker's name, the text and its translation, in the header Speakers, Label speakers, Rebuild transcript and Download, and under the transcript the player of the recording](/img/recorded-session.png)
+![A recorded session between two people: earlier sessions in the list on the left, each line with its time, its speaker's name, the text and its translation, in the header Speakers, Rebuild from recording and Download, and under the transcript the player of the recording](/img/recorded-session.png)
 
 A recorded session, with the speakers' names on its lines and the player of its recording at the bottom of the Transcript tab.
 
@@ -125,7 +124,7 @@ You pay Google for what you use. The free tier runs the transcription and transl
 | --- | --- |
 | Transcription | about $0.009 per minute (about $0.54 per hour) |
 | Translation | a small token fee per request |
-| Speaker labels | $2.00 per 1M input tokens (about $0.003 per minute of audio) and $12.00 per 1M output tokens |
+| Transcription of recordings (rebuilding, importing) | $2.00 per 1M input tokens (about $0.003 per minute of audio) and $12.00 per 1M output tokens |
 | Summaries and questions | the translation model's token fee |
 
 These are the prices at the time of writing; Google's [pricing page](https://ai.google.dev/gemini-api/docs/pricing) has the current ones. [All prices, and the usage the app shows](./pricing)

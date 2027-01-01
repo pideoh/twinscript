@@ -403,7 +403,7 @@ test('the usage dialog counts questions in a row of their own', async () => {
     .evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent)));
   assert.deepEqual(
     rows.map((r) => r[0]),
-    ['ライブ文字起こし', '翻訳', '要約', '話者の識別', '質問', '合計'],
+    ['ライブ文字起こし', '翻訳', '要約', '録音の文字起こし', '質問', '合計'],
   );
   assert.deepEqual(rows[4].slice(0, 5), ['質問', '', '1', '1,000', '200'], 'counted once');
   assert.match(rows[4][5], /^\$0\.\d+$/);

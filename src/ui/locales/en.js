@@ -101,9 +101,7 @@ export default {
   'summary.deleteConfirm': 'Delete the summary "{template}" of {date}?',
   'summary.copied': 'Copied the summary as Markdown.',
   'summary.copyFailed': 'Could not copy: {message}',
-  'speakers.label': 'Label speakers',
   'speakers.edit': 'Speakers',
-  'speakers.cancel': 'Cancel',
   'questions.title': 'Questions',
   'questions.label': 'Questions about this session',
   'questions.intro':
@@ -135,16 +133,8 @@ export default {
   'speakers.none': 'No speaker',
   'speakers.lineButton': '{name}: change the speaker',
   'speakers.lineButtonNone': 'Set the speaker of this line',
-  'speakers.consent':
-    'To tell the speakers apart, the recording of this session is uploaded to Google (Gemini API) and analyzed there. Each upload is deleted as soon as it has been analyzed. Continue?',
-  'speakers.replaceConfirm':
-    'Label the speakers again? The current speakers, names and corrections of this session are replaced. Lines given to a speaker you added keep that speaker.',
   'speakers.preparing': 'Preparing the audio…',
   'speakers.uploading': 'Uploading part {part} of {parts}…',
-  'speakers.analyzing': 'Analyzing part {part} of {parts}…',
-  'speakers.done': 'Speakers labeled: {count}.',
-  'speakers.doneUncertain': 'Speakers labeled: {count}. Parts could not be matched with certainty; check the lines.',
-  'speakers.cancelled': 'Speaker labeling was cancelled.',
   'speakers.madeAt': 'Labeled from the recording on {date}.',
   'speakers.add': 'Add a speaker…',
   'speakers.newName': 'Name of the new speaker',
@@ -198,19 +188,19 @@ export default {
   'import.cancelled': 'Importing the audio file was cancelled. Nothing was added.',
   'import.done': 'The audio file was imported: {count} lines.',
   'import.doneFailed': 'The audio file was imported: {count} lines. {failed} of them could not be translated.',
-  'rebuild.action': 'Rebuild transcript',
-  'rebuild.actionHelp': 'Make the transcript again from the recording',
+  'rebuild.action': 'Rebuild from recording',
+  'rebuild.actionHelp': 'Make the lines, their speakers and their translations again from the recording',
   'rebuild.cancel': 'Cancel',
   'rebuild.restore': 'Restore the original transcript',
-  'rebuild.title': 'Rebuild transcript',
+  'rebuild.title': 'Rebuild from recording',
   'rebuild.intro':
-    'The recording is transcribed again, with speakers, and the transcript is made anew from it. What changes:',
+    'The recording is transcribed again as a whole, and the lines, their speakers and their translations are made anew from it. What changes:',
   'rebuild.wording':
     'The lines are made again from the recording: their wording, their number and their times will differ from the transcript made while listening.',
   'rebuild.translations': 'Every line is translated again.',
   'rebuild.translationsOnly': 'The lines are not translated.',
   'rebuild.speakers':
-    'Speakers are labeled again. Names you gave are kept where the speaker can be matched with certainty; otherwise the default name is shown. Speakers you added are not carried over.',
+    'The speakers are told apart. Names you gave are kept where the speaker can be matched with certainty; otherwise the default name is shown. Speakers you added are not carried over.',
   'rebuild.keep':
     'The transcript made while listening is kept, with its translations and speakers, and can be restored.',
   'rebuild.keepImported':
@@ -222,6 +212,7 @@ export default {
   'rebuild.corrections':
     'Lines you corrected ({count}) are not carried over. They come back when the original transcript is restored.',
   'rebuild.correctionsLost': 'Lines you corrected ({count}) are not carried over, and the corrections are lost.',
+  'rebuild.unrecorded': 'Lines from a stretch without a recording ({count}) stay as they are.',
   'rebuild.stale': 'Summaries and answers made earlier are marked as made from an earlier transcript.',
   'rebuild.cost':
     'It costs one more pass over the recording with the transcription model, and the translation of every line. Where the model answers only part of a stretch of the recording, the rest is sent again, at extra cost.',
@@ -459,7 +450,6 @@ export default {
   'toast.demo': 'Demo mode: no real speech recognition or translation',
   'toast.notInDemo': 'This needs the Gemini API and is not part of the demo',
   'toast.summaryFailed': 'Could not summarize: {message}',
-  'toast.speakersFailed': 'Could not label the speakers: {message}',
   'toast.rebuildFailed': 'Could not rebuild the transcript: {message} Nothing was changed.',
   'toast.restoreFailed': 'Could not restore the transcript: {message}',
 
@@ -481,7 +471,7 @@ export default {
   'error.ask': 'Question error ({status}): {message}',
   'error.noAnswer': 'No answer came back. Try again.',
   'error.speakersUpload': 'Upload error ({status}): {message}',
-  'error.speakersAnalyze': 'Speaker analysis error ({status}): {message}',
+  'error.speakersAnalyze': 'Transcription error ({status}): {message}',
   'error.speakersRateLimit': 'The API rate limit was reached. Try again in a minute.',
   'error.speakersIncomplete':
     'The analysis was cut off again and again, even for short parts of the recording. Try again later.',
@@ -508,7 +498,7 @@ export default {
   'usage.listening': 'Live transcription',
   'usage.translation': 'Translation',
   'usage.summary': 'Summaries',
-  'usage.speakers': 'Speaker labels',
+  'usage.speakers': 'Transcription of recordings',
   'usage.questions': 'Questions',
   'usage.total': 'Total',
   'usage.period.today': 'Today',

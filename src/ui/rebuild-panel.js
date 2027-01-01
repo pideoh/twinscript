@@ -1,16 +1,15 @@
-// Rebuilding a session's transcript from its recording, in the page: the action and its
-// confirmation, its progress and Cancel (in the header, beside the speaker
-// tools), and putting back the original transcript (made while listening, or with the import). The
-// transcript is made by
-// src/session/recording-transcript.js; the rules about what is kept and offered are in
-// src/session/rebuild.js; the kept transcript is stored by store.replaceTranscript.
+// Making a session's transcript again from its recording, in the page: its lines, their speakers and
+// their translations in one action, its confirmation, its progress and Cancel (in the header, beside
+// Speakers), and putting back the original transcript (made while listening, or with the import). The
+// transcript is made by src/session/recording-transcript.js; the rules about what is kept and offered
+// are in src/session/rebuild.js; the kept transcript is stored by store.replaceTranscript.
 //
-// One rebuild at a time, and none while speakers are being labelled. It goes on if another session
-// is opened, and its result goes to the session it was started for. Nothing of the session changes
-// until the new lines and their translations are all there: then they take the place of the old
-// ones in one write, together with the kept transcript, or, if that write fails, not at all. A
-// cancelled or failed rebuild leaves the session as it was; what its requests used is counted all
-// the same. While it runs, the session's transcript cannot be edited and it cannot be listened to.
+// One rebuild at a time. It goes on if another session is opened, and its result goes to the session it
+// was started for. Nothing of the session changes until the new lines and their translations are all
+// there: then they take the place of the old ones in one write, together with the kept transcript, or,
+// if that write fails, not at all. A cancelled or failed rebuild leaves the session as it was; what its
+// requests used is counted all the same. While it runs, the session's transcript cannot be edited and
+// it cannot be listened to.
 
 import { correctedCount } from '../session/corrections.js';
 import { GeminiDiarizer } from '../session/diarizer.js';
@@ -24,10 +23,11 @@ import {
   putBack,
   snapshot,
   transcriptOf,
+  unrecordedLines,
+  withUnrecorded,
 } from '../session/rebuild.js';
 import { transcribeRecording } from '../session/recording-transcript.js';
 import { decodeRecordings } from '../session/speaker-audio.js';
-import { giveRecordingConsent } from '../session/speaker-labels.js';
 import { parseVocabulary } from '../speech/vocabulary.js';
 import { RateLimitError, translatorFor } from '../translation/translator.js';
 import { addTokens, emptyUsage } from '../usage/usage.js';
@@ -42,22 +42,20 @@ export function progressKey({ step }) {
 }
 
 // els: the page's elements; t: i18n; store: the session store (getAudioChunks, replaceTranscript,
-// loadKeptTranscript); storage: a Storage-like object for the agreement to upload recordings;
-// settings: the live settings (translateModel, otherInto, glossary); toast(message, ms, variant);
-// errorText(err): an error's message; uid(): a new id; getCurrent(), getRun(): the session on screen
-// and the run in progress (or null); getApiKey(): the API key now; openSettings(): opens the settings
-// dialog; flushSaves(): writes pending saves now; markDirty(sess): saves it soon; isDeleted(sess): the
-// user deleted it; recordUsage(sess, usage): counts what a request used; isLabeling(): speakers are
-// being labelled; showTranscript(sess): puts the session's lines on the page again;
-// showLineError(seg, code, text): shows a line's translation error (code: its target, or null for its
-// single translation); renderSummary(): redraws the summary panel and the header's actions (renderTools);
-// demo: the demo (?mock=1), which offers rebuilding under the same rule but has no engine for it:
-// pressing it says so (toast.notInDemo) and opens no confirmation.
+// loadKeptTranscript); settings: the live settings (translateModel, otherInto, glossary, vocabulary);
+// toast(message, ms, variant); errorText(err): an error's message; uid(): a new id; getCurrent(),
+// getRun(): the session on screen and the run in progress (or null); getApiKey(): the API key now;
+// openSettings(): opens the settings dialog; flushSaves(): writes pending saves now; markDirty(sess):
+// saves it soon; isDeleted(sess): the user deleted it; recordUsage(sess, usage): counts what a request
+// used; showTranscript(sess): puts the session's lines on the page again; showLineError(seg, code,
+// text): shows a line's translation error (code: its target, or null for its single translation);
+// renderSummary(): redraws the summary panel and the header's actions (renderTools); debug: logs how
+// the parts were matched; demo: the demo (?mock=1), which offers rebuilding under the same rule but has
+// no engine for it: pressing it says so (toast.notInDemo) and opens no confirmation.
 export function createRebuildPanel({
   els,
   t,
   store,
-  storage,
   settings,
   toast,
   errorText,
@@ -70,10 +68,10 @@ export function createRebuildPanel({
   markDirty,
   isDeleted,
   recordUsage,
-  isLabeling,
   showTranscript,
   showLineError,
   renderSummary,
+  debug = false,
   demo = false,
 }) {
   let rebuilding = null; // { session, controller, text } while a transcript is being rebuilt
@@ -91,10 +89,10 @@ export function createRebuildPanel({
     els.rebuildTools.hidden = running || (!busy && !offer && !restore);
     els.rebuild.hidden = !busy && !offer;
     els.rebuild.setAttribute('aria-busy', String(busy));
-    els.rebuild.setAttribute('aria-disabled', String(!!rebuilding || isLabeling()));
+    els.rebuild.setAttribute('aria-disabled', String(!!rebuilding));
     els.cancelRebuild.hidden = !busy;
     els.restoreTranscript.hidden = !restore;
-    els.restoreTranscript.setAttribute('aria-disabled', String(!!rebuilding || isLabeling() || restoring));
+    els.restoreTranscript.setAttribute('aria-disabled', String(!!rebuilding || restoring));
     els.rebuildStatus.textContent = busy ? rebuilding.text : '';
     // Listening to a session whose transcript is being replaced would mix the two.
     if (busy) {
@@ -112,7 +110,7 @@ export function createRebuildPanel({
 
   els.rebuild.onclick = () => {
     const sess = getCurrent();
-    if (rebuilding || isLabeling() || !canRebuild(sess, !!getRun())) return;
+    if (rebuilding || !canRebuild(sess, !!getRun())) return;
     if (demo) return toast(t('toast.notInDemo'), 6000, 'warning');
     if (!getApiKey()) {
       toast(t('toast.apiKeyFirst'), 6000, 'warning');
@@ -129,7 +127,10 @@ export function createRebuildPanel({
       el.dataset.i18n = sess.imported ? `${key}Imported` : key;
       el.textContent = t(el.dataset.i18n);
     }
-    const corrected = correctedCount(sess);
+    const unrecorded = unrecordedLines(sess);
+    els.rebuildUnrecorded.hidden = !unrecorded.length;
+    els.rebuildUnrecorded.textContent = unrecorded.length ? t('rebuild.unrecorded', { count: unrecorded.length }) : '';
+    const corrected = correctedCount(sess) - correctedCount({ segments: unrecorded });
     els.rebuildCorrections.hidden = !corrected;
     els.rebuildCorrections.textContent = corrected
       ? t(sess.rebuilt ? 'rebuild.correctionsLost' : 'rebuild.corrections', { count: corrected })
@@ -149,8 +150,7 @@ export function createRebuildPanel({
     const sess = asked;
     asked = null;
     els.rebuildDialog.close();
-    if (!sess || sess !== getCurrent() || rebuilding || isLabeling() || !canRebuild(sess, !!getRun())) return;
-    giveRecordingConsent(storage);
+    if (!sess || sess !== getCurrent() || rebuilding || !canRebuild(sess, !!getRun())) return;
     rebuild(sess);
   };
   els.rebuildDialog.addEventListener('close', () => {
@@ -195,6 +195,8 @@ export function createRebuildPanel({
         signal,
         onProgress: (progress) => setText(t(progressKey(progress), progress)),
         onUsage: count('diarization'),
+        // How the parts were matched, to judge it on real meetings: numbers only, no speech.
+        onPart: debug ? (report) => console.log('[speakers]', JSON.stringify(report)) : undefined,
       });
       pieces.length = 0;
       if (isDeleted(sess)) return;
@@ -202,8 +204,10 @@ export function createRebuildPanel({
       // The swap: in memory and on disk at once, or not at all.
       flushSaves();
       const before = snapshot(sess);
-      const speakers = keepNames(transcriptOf(sess), result);
-      const kept = applyRebuilt(sess, { ...result, speakers, now: Date.now() });
+      const made = [...result.segments]; // the lines the failures below are about
+      const named = { ...result, speakers: keepNames(transcriptOf(sess), result) };
+      const whole = withUnrecorded(transcriptOf(sess), named);
+      const kept = applyRebuilt(sess, { ...result, ...whole, now: Date.now() });
       try {
         await store.replaceTranscript(sess, { kept });
       } catch (err) {
@@ -213,16 +217,15 @@ export function createRebuildPanel({
       markDirty(sess);
       if (sess === getCurrent()) {
         showTranscript(sess);
-        for (const { index, lang, error } of result.failures)
-          showLineError(sess.segments[index], lang, errorText(error));
+        for (const { index, lang, error } of result.failures) showLineError(made[index], lang, errorText(error));
       }
       const failed = new Set(result.failures.map((f) => f.index)).size;
+      const done = t(failed ? 'rebuild.doneFailed' : 'rebuild.done', { count: made.length, failed });
+      const check = failed || result.uncertain;
       toast(
-        failed
-          ? t('rebuild.doneFailed', { count: sess.segments.length, failed })
-          : t('rebuild.done', { count: sess.segments.length }),
-        failed ? 10000 : 6000,
-        failed ? 'warning' : 'info',
+        result.uncertain ? `${done} ${t('speakers.uncertain')}` : done,
+        check ? 10000 : 6000,
+        check ? 'warning' : 'info',
       );
     } catch (err) {
       if (isDeleted(sess)) return;
@@ -237,7 +240,7 @@ export function createRebuildPanel({
 
   els.restoreTranscript.onclick = async () => {
     const sess = getCurrent();
-    if (restoring || rebuilding || isLabeling() || !canRestore(sess, !!getRun())) return;
+    if (restoring || rebuilding || !canRestore(sess, !!getRun())) return;
     if (!confirm(t('rebuild.restoreConfirm'))) return;
     restoring = true;
     renderTools();

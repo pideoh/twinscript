@@ -1,18 +1,15 @@
 // A session's speaker labels as the app shows and edits them: whether it has any, the name shown
-// for a speaker, when a session can be labelled, how a renamed speaker's name is cleaned, how
-// the speakers found are numbered, the user's agreement to upload recordings for it, and the
-// corrections made by hand: a speaker added by hand, lines given to a speaker (one or a range),
-// speakers merged, speakers left with no line dropped, and what labelling again keeps. Telling the
-// speakers apart is src/session/speakers.js. Pure, DOM-free; the functions that correct change the
-// session they are given.
+// for a speaker, how a renamed speaker's name is cleaned, and the corrections made by hand: a speaker
+// added by hand, lines given to a speaker (one or a range), speakers merged, and speakers left with
+// no line dropped. Telling the speakers apart is src/session/speakers.js. Pure, DOM-free; the
+// functions that correct change the session they are given.
 //
 // A session with labels has `speakerLabels: { speakers: [{ id, name, byHand? }], madeAt?, uncertain?,
 // model? }` and each of its segments the id of its `speaker` (none when it could not be told). Ids
 // are `s1`, `s2`, ...; an empty name is the default one, "Speaker n", with n from the id, so it does
 // not change when another speaker is dropped (an id of another form counts by its place in the list).
-// A speaker added by hand has `byHand: true` and no label from the service: labelling again keeps
-// its lines, and rebuilding the transcript does not carry it over (src/session/rebuild.js). A
-// session whose speakers were all added by hand has no `madeAt`, `uncertain` or `model`.
+// A speaker added by hand has `byHand: true` and no label from the service: a rebuilt transcript has
+// it only where its lines are from a stretch without a recording (src/session/rebuild.js). A session whose speakers were all added by hand has no `madeAt`, `uncertain` or `model`.
 
 export const MAX_SPEAKER_NAME = 40;
 
@@ -31,47 +28,9 @@ const idNumber = (id) => Number(/^s(\d+)$/.exec(id ?? '')?.[1]) || 0;
 // The n of the default name "Speaker n" of the i-th speaker of `list`.
 export const defaultNumber = (list, i) => idNumber(list[i]?.id) || i + 1;
 
-// A stopped session with speech and a recording can be labelled (the demo offers it under the same
-// rule). running: whether a run is in progress.
-export const canLabel = (sess, running) =>
-  !running && sess.segments.some((seg) => seg.src) && sess.recordings.some((rec) => rec.durationMs > 0);
-
 // A name as typed in the editor, as it is kept: runs of white space made one space, trimmed, and
 // at most MAX_SPEAKER_NAME characters. An empty result means the default name.
 export const cleanSpeakerName = (value) => value.replace(/\s+/g, ' ').trim().slice(0, MAX_SPEAKER_NAME);
-
-// The labels of a session from the speaker id given to each of its segments (`ids`, null or
-// undefined for none, as assignSpeakers returns them): speakers are numbered s1, s2, ... by their
-// first line, and one who got no line is not listed. `segmentSpeakers` holds each segment's new
-// id (undefined for none); `speakers` the list, every name empty.
-export function numberByFirstLine(ids) {
-  const order = [...new Set(ids.filter(Boolean))];
-  const renumber = new Map(order.map((id, i) => [id, `s${i + 1}`]));
-  return {
-    segmentSpeakers: ids.map((id) => (id ? renumber.get(id) : undefined)),
-    speakers: order.map((_, i) => ({ id: `s${i + 1}`, name: '' })),
-  };
-}
-
-// Whether the user agreed that a session's recording is uploaded to the API to be analyzed, which is
-// asked once. Labelling speakers and rebuilding a transcript (src/ui/rebuild-panel.js) upload it the
-// same way and share the agreement. storage: a Storage-like object; one that throws (private mode)
-// means asking every time.
-export const RECORDING_CONSENT_KEY = 'rt-speakers-consent';
-export function hasRecordingConsent(storage) {
-  try {
-    return storage.getItem(RECORDING_CONSENT_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-export function giveRecordingConsent(storage) {
-  try {
-    storage.setItem(RECORDING_CONSENT_KEY, '1');
-  } catch {
-    /* private mode */
-  }
-}
 
 // ---------- Corrections by hand ----------
 
@@ -132,30 +91,4 @@ export function dropSpeakersWithoutLines(sess) {
   const used = new Set(sess.segments.map((seg) => seg.speaker).filter(Boolean));
   sess.speakerLabels.speakers = sess.speakerLabels.speakers.filter((s) => used.has(s.id));
   if (!sess.speakerLabels.speakers.length && !sess.speakerLabels.madeAt) delete sess.speakerLabels;
-}
-
-// Puts new labels from the service on `sess`: `ids` holds the speaker found for each segment (as
-// assignSpeakers returns them). Lines given to a speaker added by hand keep it; the others take the
-// new labels, numbered by first line, which replace the names and corrections made before. The
-// speakers added by hand that still have lines follow, numbered after them. uncertain, model: of
-// the pass; now: the time. Returns how many speakers the service found on the other lines.
-export function relabel(sess, ids, { uncertain, model, now }) {
-  const before = sess.speakerLabels?.speakers ?? [];
-  const byHand = new Set(before.filter((s) => s.byHand).map((s) => s.id));
-  const kept = sess.segments.map((seg) => (byHand.has(seg.speaker) ? seg.speaker : null));
-  const { segmentSpeakers, speakers } = numberByFirstLine(ids.map((id, i) => (kept[i] ? null : id)));
-  const hand = before.filter((s) => s.byHand && kept.includes(s.id));
-  const renumber = new Map(hand.map((s, i) => [s.id, `s${speakers.length + i + 1}`]));
-  sess.segments.forEach((seg, i) => {
-    const id = kept[i] ? renumber.get(kept[i]) : segmentSpeakers[i];
-    if (id) seg.speaker = id;
-    else delete seg.speaker;
-  });
-  sess.speakerLabels = {
-    speakers: [...speakers, ...hand.map((s) => ({ ...s, id: renumber.get(s.id) }))],
-    madeAt: now,
-    uncertain,
-    model,
-  };
-  return speakers.length;
 }

@@ -119,7 +119,7 @@ test('choosing a file says what will happen; the import makes a saved session wi
   const usage = await page
     .locator('#usageSession tr')
     .evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent)));
-  assert.equal(usage.find((r) => r[0] === '話者の識別')?.[2], '1');
+  assert.equal(usage.find((r) => r[0] === '録音の文字起こし')?.[2], '1');
   assert.equal(usage.find((r) => r[0] === '翻訳')?.[2], '4');
   await page.click('#usageDialog .dialog-footer button');
 
@@ -136,7 +136,6 @@ test('choosing a file says what will happen; the import makes a saved session wi
     'no transcript made while listening',
   );
   await page.keyboard.press('Escape');
-  assert.ok(await page.isVisible('#labelSpeakers'), 'Label speakers');
 
   // A rebuild reads the stored WAV and uploads it again.
   await page.click('#rebuild');

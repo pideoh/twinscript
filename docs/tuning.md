@@ -215,10 +215,10 @@ answered in about 0.7 s, 27 sentences settled without a final request; the final
 average against 668 ms, with 207 requests against 239 and the same flicker (0.30 against 0.27). The slower the model
 answers, the more a settled sentence saves.
 
-## Speaker labels across parts
+## Speakers across parts
 
-A recording longer than 25 minutes is labelled in parts, and each part after the first starts with reference clips
-of the speakers found so far (`src/session/speakers.js` explains how). With `?debug=1`, "Label speakers" logs one line per
+A recording longer than 25 minutes is transcribed in parts, and each part after the first starts with reference clips
+of the speakers found so far (`src/session/speakers.js` explains how). With `?debug=1`, "Rebuild from recording" logs one line per
 part to the console, `[speakers]` followed by JSON with numbers only, never speech:
 
 | Field | |
