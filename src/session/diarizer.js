@@ -219,8 +219,8 @@ export class GeminiDiarizer {
  * another (audio time). diarizer: upload / analyze / remove as GeminiDiarizer. onProgress({ step:
  * 'upload' | 'analyze', part, parts }); onUsage(usageMetadata, model) for every answer; onPart(report)
  * with what each answer found and how far it was taken (no speech text). A part whose answer is cut
- * off ('incomplete') is tried once more at half the length; a second cut-off is an error. A
- * completed answer is taken only as far as it is good, and the next part starts there (see
+ * off ('incomplete') is asked again at half the length, and again at half of that, until it cannot be
+ * made shorter (halfCut); only then is a cut-off answer an error. A completed answer is taken only as far as it is good, and the next part starts there (see
  * speakers.js: answerCoverage, takeAnswer, answerStep); every request is counted through onUsage,
  * and the number of parts in onProgress grows when that happens. Parts are at most `maxMs` long,
  * less after an answer cut off or taken short (speakers.js: nextPartMax, with `shortAnswerFactor`).
@@ -292,12 +292,14 @@ export async function labelSpeakers({
         break;
       }
       if (answer.status === 'incomplete') {
-        if (retried) throw new MessageError('error.speakersIncomplete');
-        // Once more with half as much (a short part is sent again as it is); later parts keep that length.
-        retried = true;
+        // Again with half as much, as often as that is shorter (a part that is short already is sent
+        // once more as it is); later parts keep that length.
         partMax = nextPartMax(partMax, { reason: 'incomplete', sentMs: part.endMs - part.startMs }, { overlapMs });
+        const shorter = nextPart(startMs, totalMs, { maxMs: partMax, overlapMs });
+        if (retried && shorter.endMs >= part.endMs) throw new MessageError('error.speakersIncomplete');
+        retried = true;
         cutMs = partMax;
-        part = nextPart(startMs, totalMs, { maxMs: cutMs, overlapMs });
+        part = shorter;
         continue;
       }
       if (answer.status !== 'completed') throw new MessageError('error.speakersStatus', { status: answer.status });

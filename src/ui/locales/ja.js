@@ -469,7 +469,7 @@ export default {
   'error.speakersUpload': 'アップロードエラー ({status}): {message}',
   'error.speakersAnalyze': '話者の解析エラー ({status}): {message}',
   'error.speakersRateLimit': 'APIのレート制限に達しました。1分ほど待ってから再度お試しください。',
-  'error.speakersIncomplete': '解析が2回とも途中で終わりました。しばらくしてから再度お試しください。',
+  'error.speakersIncomplete': '録音を短く区切っても、解析が途中で終わりました。しばらくしてから再度お試しください。',
   'error.speakersStatus': '解析が「{status}」の状態で終わりました。',
   'error.speakersNone': '録音に音声が見つかりませんでした。',
   'error.speakersNoAudio': 'このセッションの録音を読み込めませんでした。',

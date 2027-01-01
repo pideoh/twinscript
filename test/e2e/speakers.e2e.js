@@ -194,8 +194,8 @@ test('a cut-off answer that is cut off again is an error; every upload is delete
   const service = await mockSpeakers(page, { analyze: () => ({ body: seededAnswer({ status: 'incomplete' }) }) });
   await page.click('#labelSpeakers');
   await page.waitForFunction(() => document.getElementById('toast').dataset.variant === 'critical');
-  assert.match(await toastText(page), /2回とも途中で終わりました/);
-  assert.equal(service.analyses.length, 2, 'tried once more with a shorter part');
+  assert.match(await toastText(page), /短く区切っても、解析が途中で終わりました/);
+  assert.equal(service.analyses.length, 2, 'a recording this short is sent once more as it is');
   assert.deepEqual(service.deleted, ['files/f1', 'files/f2']);
   assert.deepEqual(errors, []);
   await close();

@@ -483,7 +483,8 @@ export default {
   'error.speakersUpload': 'Upload error ({status}): {message}',
   'error.speakersAnalyze': 'Speaker analysis error ({status}): {message}',
   'error.speakersRateLimit': 'The API rate limit was reached. Try again in a minute.',
-  'error.speakersIncomplete': 'The analysis was cut off twice. Try again later.',
+  'error.speakersIncomplete':
+    'The analysis was cut off again and again, even for short parts of the recording. Try again later.',
   'error.speakersStatus': 'The analysis ended with the status "{status}".',
   'error.speakersNone': 'No speech was found in the recording.',
   'error.speakersNoAudio': 'The recording of this session could not be read.',

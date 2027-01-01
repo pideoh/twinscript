@@ -446,7 +446,7 @@ export default {
   'error.speakersUpload': '上传错误（{status}）：{message}',
   'error.speakersAnalyze': '说话人分析错误（{status}）：{message}',
   'error.speakersRateLimit': '已达到 API 的速率限制，请约 1 分钟后重试。',
-  'error.speakersIncomplete': '分析两次都被中断。请稍后重试。',
+  'error.speakersIncomplete': '即使将录音分成较短的部分，分析仍被中断。请稍后重试。',
   'error.speakersStatus': '分析以“{status}”状态结束。',
   'error.speakersNone': '录音中未发现语音。',
   'error.speakersNoAudio': '无法读取本会话的录音。',
