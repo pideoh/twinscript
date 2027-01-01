@@ -8,8 +8,6 @@ import { listening, mockGemini, reload, setup, updateCalls, updatesBridge } from
 const { openApp } = setup();
 
 const notice = (page) => page.locator('#updateNotice');
-    localStorage.setItem('rt-update', JSON.stringify({ ...state, checkedAt: Date.now() - 25 * 60 * 60 * 1000 }));
-  });
 
 test('a newer version is announced without taking the focus, and its button opens that release', async () => {
   const { page, errors, close } = await openApp('', {}, updatesBridge({ current: '0.13.0', latest: '0.14.0' }));
