@@ -32,7 +32,7 @@ is not possible or the test failed (the comment at the top of `desktop.js` lists
 windows, so it needs a display; CI runs it on Windows (`e2e-desktop`, four jobs, each with a
 quarter of the files through Node's `--test-shard`, given in `NODE_OPTIONS`:
 `NODE_OPTIONS=--test-shard=1/4 npm run test:e2e:desktop` runs the first quarter locally), and on macOS the
-files whose subject differs between systems (`npm run test:e2e:macos`). CI skips both and the unit tests on macOS and Windows when a change touches only docs, the websites or
+files whose subject differs between systems (`npm run test:e2e:macos`). CI skips both and the unit tests on Windows when a change touches only docs, the websites or
 workflows other than the test workflow (`scripts/ci-changes.js` lists them); the unit tests on Linux always run. The differences are
 kept in the helpers, so a test reads the same for both:
 
