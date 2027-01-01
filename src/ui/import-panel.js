@@ -34,7 +34,6 @@ import {
 import { GeminiPunctuator } from '../session/punctuate.js';
 import { transcribeRecording } from '../session/recording-transcript.js';
 import { decodeRecording } from '../session/speaker-audio.js';
-import { giveRecordingConsent } from '../session/speaker-labels.js';
 import { parseVocabulary } from '../speech/vocabulary.js';
 import { translatorFor } from '../translation/translator.js';
 import { addTokens, emptyUsage } from '../usage/usage.js';
@@ -62,8 +61,7 @@ function metadataLength(file) {
   });
 }
 
-// els: the page's elements; t: i18n; store: the session store (addSession); storage: a Storage-like
-// object for the agreement to upload recordings; settings: the live settings (langA, langB, langC,
+// els: the page's elements; t: i18n; store: the session store (addSession); settings: the live settings (langA, langB, langC,
 // translateModel, otherInto, glossary), which this never changes; toast(message, ms, variant);
 // errorText(err): an error's message; uid(): a new id; langLabel(code): a language's name; getRun(), getCurrent(): the run in
 // progress (or null) and the session on screen; getApiKey(): the API key now; openSettings(): opens
@@ -75,7 +73,6 @@ export function createImportPanel({
   els,
   t,
   store,
-  storage,
   settings,
   toast,
   errorText,
@@ -231,7 +228,6 @@ export function createImportPanel({
       toast(t('toast.apiKeyFirst'), 6000, 'warning');
       return openSettings();
     }
-    giveRecordingConsent(storage); // the dialog said what is uploaded, every time
     runImport(job, apiKey, shown);
   };
 

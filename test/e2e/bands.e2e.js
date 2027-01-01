@@ -42,16 +42,7 @@ async function everyAction(page) {
 test("the session's actions are in the header on every tab, after its name; usage and settings come last", async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
   await everyAction(page);
-  const order = [
-    'sessionName',
-    'editSpeakers',
-    'labelSpeakers',
-    'rebuild',
-    'restoreTranscript',
-    'export',
-    'openUsage',
-    'openSettings',
-  ];
+  const order = ['sessionName', 'editSpeakers', 'rebuild', 'restoreTranscript', 'export', 'openUsage', 'openSettings'];
   for (const tab of TABS) {
     await showTab(page, tab);
     for (const id of order) {

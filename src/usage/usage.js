@@ -7,7 +7,7 @@
 //     transcription: { [model]: { listeningMs } },
 //     translation:   { [model]: { requests, inputTokens, outputTokens } },
 //     summary:       { [model]: { requests, inputTokens, outputTokens } },
-//     diarization:   { [model]: { requests, inputTokens, outputTokens } },  (speaker labels)
+//     diarization:   { [model]: { requests, inputTokens, outputTokens } },  (a transcript made from a recording)
 //     question:      { [model]: { requests, inputTokens, outputTokens } },  (questions about a meeting)
 //   }
 // A record written before `diarization` or `question` existed reads as having none of it; a new kind

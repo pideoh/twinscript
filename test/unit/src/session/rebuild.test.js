@@ -10,6 +10,8 @@ import {
   putBack,
   snapshot,
   transcriptOf,
+  unrecordedLines,
+  withUnrecorded,
 } from '../../../../src/session/rebuild.js';
 
 const recorded = (extra = {}) => ({
@@ -183,4 +185,82 @@ test('a speaker heard for too few words is not matched; unnamed earlier speakers
   const unnamed = { ...earlier, speakerLabels: { speakers: [{ id: 'a', name: '' }] } };
   assert.deepEqual(keepNames(unnamed, { speakers: two, words, recordings }), two);
   assert.deepEqual(keepNames({ segments: [], speakerLabels: null }, { speakers: two, words, recordings }), two);
+});
+
+// A session recorded from 0 to 10 s and from 30 to 40 s; listened to without recording in between.
+const GAP = [
+  { elapsedStart: 0, durationMs: 10_000 },
+  { elapsedStart: 30_000, durationMs: 10_000 },
+];
+const line = (id, elapsed, extra) => ({ id, elapsed, src: `${id}.`, tgt: `訳:${id}`, ...extra });
+
+test('the lines of a stretch without a recording are told from the recorded ones', () => {
+  const segments = [
+    line('a', 0),
+    line('b', 9999),
+    line('c', 10_000),
+    line('d', 29_999),
+    line('e', 30_000),
+    line('f', 50_000),
+  ];
+  assert.deepEqual(
+    unrecordedLines({ segments, recordings: GAP }).map((s) => s.id),
+    ['c', 'd', 'f'],
+  );
+  assert.deepEqual(unrecordedLines({ segments: undefined, recordings: GAP }), []);
+});
+
+test('lines without a recording stay in their place, with their translation and correction', () => {
+  const shown = { el: {}, srcEl: {} }; // what the page put on a line
+  const before = {
+    segments: [line('a', 1000), line('b', 15_000, { at: 7, was: 'bee.', ...shown }), line('c', 31_000)],
+    speakerLabels: null,
+  };
+  const made = [line('n1', 900), line('n2', 30_500)];
+  const { segments, speakers } = withUnrecorded(before, { segments: made, speakers: [], recordings: GAP });
+  assert.deepEqual(segments, [
+    made[0],
+    { id: 'b', at: 7, elapsed: 15_000, src: 'b.', was: 'bee.', tgt: '訳:b' },
+    made[1],
+  ]);
+  assert.deepEqual(speakers, []);
+});
+
+test('a kept line keeps its speaker by name; a speaker without a name is not guessed', () => {
+  const before = {
+    segments: [
+      line('b', 15_000, { speaker: 's1' }),
+      line('c', 16_000, { speaker: 's2' }),
+      line('d', 17_000, { speaker: 's3' }),
+      line('e', 18_000, { speaker: 's3' }),
+    ],
+    speakerLabels: {
+      speakers: [
+        { id: 's1', name: 'Aiko' },
+        { id: 's2', name: '' },
+        { id: 's3', name: 'Carol', byHand: true },
+      ],
+    },
+  };
+  const made = {
+    segments: [line('n1', 900, { speaker: 's1' }), line('n2', 30_500, { speaker: 's2' })],
+    speakers: [
+      { id: 's1', name: '' },
+      { id: 's2', name: 'Aiko' },
+    ],
+    recordings: GAP,
+  };
+  const { segments, speakers } = withUnrecorded(before, made);
+  assert.deepEqual(
+    segments.map((s) => s.speaker),
+    ['s1', 's2', undefined, 's3', 's3', 's2'],
+  );
+  assert.deepEqual(speakers, [...made.speakers, { id: 's3', name: 'Carol', byHand: true }]);
+  assert.equal(made.speakers.length, 2, 'the list given is not changed');
+});
+
+test('a session recorded from start to end is made anew as a whole', () => {
+  const made = { segments: [line('n1', 900)], speakers: [], recordings: [{ elapsedStart: 0, durationMs: 20_000 }] };
+  const before = { segments: [line('a', 1000), line('b', 15_000)], speakerLabels: null };
+  assert.deepEqual(withUnrecorded(before, made), { segments: made.segments, speakers: [] });
 });

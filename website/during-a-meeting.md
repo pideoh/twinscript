@@ -11,8 +11,8 @@ and the audio input. Choose them, then press "Start translating" at the right en
 changed while listening. Each line starts with a short code for its language (JA, EN, ZH), for what was said and for
 its translations.
 
-The header at the top is the session on screen: its name, what can be done with it (speaker labels, rebuilding the
-transcript, download), and at the far end the usage and the settings. In a narrow window the session's buttons show
+The header at the top is the session on screen: its name, what can be done with it (speakers, rebuilding from
+the recording, download), and at the far end the usage and the settings. In a narrow window the session's buttons show
 only their icons.
 
 ## Languages
@@ -31,7 +31,7 @@ meeting) and shows both translations, each on its own tagged line; speech in a l
 
 For a meeting in one language, choose "Do not translate" in place of the second language and press "Start
 transcribing". The transcript is written in the language spoken, in one column, and no translation is requested; the
-summary, the questions and the speaker labels work as in any session. The choice belongs to the session, like its
+summary, the questions and rebuilding from the recording work as in any session. The choice belongs to the session, like its
 languages. Lines translated before it was made keep their translation.
 
 ## Audio input

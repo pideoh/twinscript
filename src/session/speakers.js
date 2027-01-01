@@ -688,20 +688,6 @@ export function mergeWords(sofar, next, overlapFromMs, overlapToMs) {
   return [...sofar.filter((w) => mid(w) < cut), ...next.filter((w) => mid(w) >= cut)];
 }
 
-/**
- * The final speakers, numbered by first appearance: { speakers: [{ id, name: '' }], words } where
- * ids are 's1', 's2', … in that order and the words carry them. An empty name means the default
- * one ("Speaker 1", …), shown in the display language.
- */
-export function numberSpeakers(words) {
-  const ids = new Map();
-  for (const w of words) if (w.speaker != null && !ids.has(w.speaker)) ids.set(w.speaker, `s${ids.size + 1}`);
-  return {
-    speakers: [...ids.values()].map((id) => ({ id, name: '' })),
-    words: words.map((w) => ({ ...w, speaker: w.speaker == null ? null : ids.get(w.speaker) })),
-  };
-}
-
 // ---------- segments ----------
 
 /**
@@ -738,32 +724,6 @@ export function segmentSpans(segments, timeline) {
     if (to <= from) return null;
     const toAudio = (t) => rec.audioStartMs + t - rec.elapsedStart;
     return { startMs: toAudio(from), endMs: toAudio(to) };
-  });
-}
-
-/**
- * The speaker of each segment: the one with the most speaking time among the words within its span
- * (words partly inside count with the part inside). Null with no words, a tie, or no span.
- * words: [{ startMs, endMs, speaker }] in audio time.
- */
-export function assignSpeakers(segments, words, timeline) {
-  return segmentSpans(segments, timeline).map((span) => {
-    if (!span) return null;
-    const time = new Map();
-    for (const w of words) {
-      if (w.speaker == null || w.endMs <= span.startMs || w.startMs >= span.endMs) continue;
-      // A word given no length counts a little, so that it is not ignored.
-      const inside = Math.min(w.endMs, span.endMs) - Math.max(w.startMs, span.startMs);
-      time.set(w.speaker, (time.get(w.speaker) ?? 0) + Math.max(inside, 1));
-    }
-    let top = null;
-    let best = 0;
-    let tie = false;
-    for (const [speaker, ms] of time) {
-      if (ms > best) [top, best, tie] = [speaker, ms, false];
-      else if (ms === best) tie = true;
-    }
-    return tie ? null : top;
   });
 }
 

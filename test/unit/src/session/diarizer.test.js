@@ -20,7 +20,7 @@ import {
   SHORT_ANSWER_FACTOR,
 } from '../../../../src/session/speakers.js';
 import { addTokens, emptyUsage } from '../../../../src/usage/usage.js';
-import { fakeDiarizer, partStartMs, RATE, synthAudio } from '../../../support/speaker-service.js';
+import { fakeDiarizer, partStartMs, RATE, speakersIn, synthAudio } from '../../../support/speaker-service.js';
 
 const KEY = 'placeholder-key'; // never a real key
 const HOST = 'https://generativelanguage.googleapis.com';
@@ -209,7 +209,7 @@ test('a cut-off answer is tried once more with a shorter part, and the rest foll
   assert.ok(Math.abs(lengths[1] - totalMs / 2) < 1000, 'the retry covers half as much');
   assert.equal(service.uploads.length, 4, 'then the rest, in parts of that length with reference clips');
   assert.deepEqual(service.removed, service.analyzed);
-  assert.equal(result.speakers.length, 2);
+  assert.equal(speakersIn(result.words), 2);
 });
 
 test('answers cut off several times in a row are asked again shorter each time, and the whole recording is covered', async () => {
@@ -222,7 +222,7 @@ test('answers cut off several times in a row are asked again shorter each time, 
   const second = totalMs - (PART_MAX_MS - OVERLAP_MS);
   assert.ok(Math.abs(reports[1].durationMs - second / 8) < 1000, 'half, a quarter, then an eighth of it');
   assert.deepEqual(uncovered(result.words, truth), []);
-  assert.equal(result.speakers.length, 2);
+  assert.equal(speakersIn(result.words), 2);
   assert.deepEqual(service.removed, service.analyzed, 'every upload is deleted');
 });
 
@@ -516,17 +516,12 @@ test('a part that comes back without labels twice keeps its words without a spea
     rate: RATE,
     diarizer: service,
     maxMs: 10 * MIN,
-    requireSpeakers: false,
     onPart: (r) => reports.push(r),
   });
   assert.equal(service.requests, 4);
   assert.deepEqual(steps(reports), ['none retry', 'none keepFirst', 'none retry', 'none keepFirst']);
   assert.ok(result.words.every((w) => w.speaker == null));
   assert.deepEqual(uncovered(result.words, truth), [], 'the first, longer answers are kept');
-  // Labelling, which needs speakers, says none were found.
-  await assert.rejects(labelSpeakers({ pieces, rate: RATE, diarizer: fakeDiarizer({ edit: unlabelled }) }), {
-    key: 'error.speakersNone',
-  });
 });
 
 test('answers that keep stopping early move on by at least the minimum step and stop being asked again', async () => {
@@ -557,7 +552,7 @@ test('a shorter cut that comes back cut off keeps the first answer for that part
     edit: (words, request) => (request === 0 ? unlabelled(words) : words),
     status: (request) => (request === 1 ? 'incomplete' : 'completed'),
   });
-  const result = await labelSpeakers({ pieces, rate: RATE, diarizer: service, requireSpeakers: false });
+  const result = await labelSpeakers({ pieces, rate: RATE, diarizer: service });
   assert.equal(service.requests, 2);
   assert.deepEqual(uncovered(result.words, truth), []);
   assert.ok(result.words.every((w) => w.speaker == null));
@@ -675,7 +670,6 @@ test('whatever the factor and wherever answers stop, the parts move on to the en
           rate: RATE,
           diarizer: service,
           shortAnswerFactor: factor,
-          requireSpeakers: false,
           onPart: (r) => reports.push(r),
         });
         const name = `factor ${factor}, ${stop} stopping at ${share}`;

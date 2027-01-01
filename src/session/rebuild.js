@@ -8,15 +8,17 @@
 // keeps it (unless it is kept already: rebuilding a rebuilt transcript replaces only the rebuilt
 // one) and marks the session `rebuilt: { madeAt, model }`. Restoring puts it back with its
 // translations and speakers and drops the rebuilt one. Both set `transcriptChangedAt`: summaries and
-// answers made before it were made from another transcript than the one shown. Correcting a line by
+// answers made before it were made from another transcript than the one shown. Lines of a stretch that
+// was not recorded cannot be made again: they stay as they are, among the new ones (withUnrecorded).
+// Correcting a line by
 // hand sets it too (src/ui/line-editor.js). Corrections are not carried over to a rebuilt transcript;
 // those made to the kept one come back with it.
 
 import { hasLabels } from './speaker-labels.js';
 import { MIN_CLIP_SHARE, MIN_OVERLAP_WORDS, recordingTimeline, segmentSpans } from './speakers.js';
 
-// A stopped session with a recording can be rebuilt (the demo offers it under the same rule). Unlike
-// speaker labels it needs no line: a recording whose live transcript is empty is the case it helps
+// A stopped session with a recording can be rebuilt (the demo offers it under the same rule). It
+// needs no line: a recording whose live transcript is empty is the case it helps
 // most. running: whether a run is in progress.
 export const canRebuild = (sess, running) => !running && !!sess && sess.recordings.some((rec) => rec.durationMs > 0);
 
@@ -66,6 +68,56 @@ export function applyRebuilt(sess, { segments, speakers, uncertain, model, now }
   return keep;
 }
 
+// Whether a line (its `elapsed`) is in one of the recordings ([{ elapsedStart, durationMs }]).
+const inRecording = (seg, recordings) =>
+  recordings.some((r) => seg.elapsed >= r.elapsedStart && seg.elapsed < r.elapsedStart + r.durationMs);
+
+/** The lines a rebuild leaves as they are: those from a stretch without a recording. */
+export const unrecordedLines = ({ segments = [], recordings }) =>
+  segments.filter((seg) => !inRecording(seg, recordings));
+
+/**
+ * The new transcript with the earlier lines of stretches without a recording, by time.
+ *   before: { segments, speakerLabels } of the earlier transcript; segments, speakers, recordings: as
+ *   transcribeRecording gives (speakers named by keepNames).
+ * A kept line's speaker is carried over by name only: to the new speaker who got that name, or else to
+ * one added for it. One without a name could be any of the new ones, so the line is left without.
+ * Returns { segments, speakers }; the earlier lines are copied, without what the page put on them.
+ */
+export function withUnrecorded(before, { segments, speakers, recordings }) {
+  const kept = unrecordedLines({ segments: before.segments, recordings });
+  if (!kept.length) return { segments, speakers };
+  const list = [...speakers];
+  const earlier = new Map((before.speakerLabels?.speakers ?? []).map((s) => [s.id, s]));
+  const speakerFor = (id) => {
+    const name = earlier.get(id)?.name;
+    if (!name) return null;
+    let found = list.find((s) => s.name === name);
+    if (!found) {
+      const last = Math.max(0, ...list.map((s) => Number(/^s(\d+)$/.exec(s.id)?.[1] ?? 0)));
+      found = { id: `s${last + 1}`, name, byHand: true };
+      list.push(found);
+    }
+    return found.id;
+  };
+  const copies = kept.map(({ id, at, elapsed, src, was, tgt, lang, tgts, speaker }) => {
+    const to = speakerFor(speaker);
+    return {
+      id,
+      ...(at !== undefined && { at }),
+      elapsed,
+      src,
+      ...(was !== undefined && { was }),
+      tgt,
+      ...(lang && { lang }),
+      ...(tgts && { tgts }),
+      ...(to && { speaker: to }),
+    };
+  });
+  // Sorting is stable: at the same time, the new line comes first.
+  return { segments: [...segments, ...copies].sort((a, b) => a.elapsed - b.elapsed), speakers: list };
+}
+
 /** Puts the kept transcript ({ segments, speakerLabels }) back in place of the rebuilt one. */
 export function applyRestored(sess, kept, now) {
   keepTitle(sess);
@@ -78,7 +130,7 @@ export function applyRestored(sess, kept, now) {
 
 /**
  * The names the user gave carried over to the speakers of a new transcript, where a new speaker can
- * be matched to an earlier one, with the safeguards speaker labels use between parts: a new speaker
+ * be matched to an earlier one, with the safeguards used between the parts of a recording: a new speaker
  * takes an earlier one's name only when at least MIN_CLIP_SHARE of its speaking time within earlier
  * lines that had a speaker falls in that speaker's lines, over at least MIN_OVERLAP_WORDS words, and
  * no other new speaker matches the same one. Otherwise its name stays empty (the default). A speaker

@@ -148,7 +148,7 @@ function tokenTotals(entries) {
  * What the screen shows of one usage record:
  *   { listeningMs, translation, summary, diarization, question, requests, inputTokens, outputTokens, cost,
  *     unpriced }
- * translation, summary, diarization (speaker labels) and question (questions about a meeting) are
+ * translation, summary, diarization (a transcript made from a recording) and question (questions about a meeting) are
  * { requests, inputTokens, outputTokens } over all models; requests and the token counts are their sums.
  * cost has the parts transcription, translation, summary, diarization, question and total, each
  * { usd, noPrice, partial } (see costPart). unpriced: the models used that have no price.

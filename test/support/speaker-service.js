@@ -65,6 +65,9 @@ export function partStartMs(words) {
   return i > 0 ? words[i].startMs : 0;
 }
 
+/** How many speakers the words of a recording have. */
+export const speakersIn = (words) => new Set(words.map((w) => w.speaker).filter((id) => id != null)).size;
+
 /**
  * A diarizer (upload / analyze / remove) over the synthetic audio. options.status(request) gives
  * the answer's status (default 'completed'); options.relabel(value, request) the label of a speaker

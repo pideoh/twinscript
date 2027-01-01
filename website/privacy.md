@@ -12,7 +12,7 @@ Everything else is stored on your computer, inside the app, and is not synced an
 | --- | --- | --- |
 | The audio you chose to capture, and the recognized text | Gemini API | While listening, for transcription and translation |
 | The session's transcript (for questions, also its summaries and the earlier questions and answers) | Gemini API | When you make a summary or ask a question |
-| The session's recording, or an audio file you import, deleted after the analysis | Gemini API (Files API) | When you label speakers, rebuild the transcript or import an audio file (the audio is kept on your computer as the session's recording, converted to 16 kHz mono) |
+| The session's recording, or an audio file you import, deleted after the analysis | Gemini API (Files API) | When you rebuild from the recording or import an audio file (the audio is kept on your computer as the session's recording, converted to 16 kHz mono) |
 | A request for the number of the latest version; nothing about you or your sessions | GitHub | Desktop app, at most once a day, unless "Check for new versions" is off; and when you press "Check now" in the settings |
 
 The API key is stored on your computer, encrypted by the operating system (the Keychain on macOS, DPAPI on Windows).

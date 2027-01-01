@@ -16,7 +16,7 @@ import {
   playedPast,
   playerReady,
   rebuildAnswer,
-  seededAnswer,
+  seedNamedSession,
   seedRecordedSession,
   setup,
   showTab,
@@ -167,26 +167,9 @@ for (const colorScheme of ['light', 'dark']) {
     await close();
   });
 
-  test(`speaker labels, their progress and their editor pass the accessibility checks in the ${colorScheme} theme`, async () => {
+  test(`the speakers of the lines and their editor pass the accessibility checks in the ${colorScheme} theme`, async () => {
     const { page, errors, close } = await openApp('', { apiKey: 'test-key' }, undefined, { colorScheme });
-    await seedRecordedSession(page);
-    page.on('dialog', (dialog) => dialog.accept());
-    let release;
-    const held = new Promise((r) => {
-      release = r;
-    });
-    await mockSpeakers(page, {
-      analyze: async () => {
-        await held;
-        return { body: seededAnswer() };
-      },
-    });
-    await assertAccessible(page, 'a recorded session, before labelling');
-    await page.click('#labelSpeakers');
-    await page.waitForSelector('#cancelSpeakers:not([hidden])');
-    await assertAccessible(page, 'speaker labelling in progress');
-    release();
-    await page.waitForSelector('#editSpeakers:not([hidden])');
+    await seedNamedSession(page);
     // One line without a speaker, whose slot is a button too.
     await page.click('#log .seg >> nth=0 >> .speaker');
     await page.selectOption('#speakerLineSelect', '');
@@ -314,12 +297,11 @@ for (const colorScheme of ['light', 'dark']) {
     await close();
   });
 
-  test(`the demo with a recorded session, its importing, labelling and rebuilding controls and their notice pass the accessibility checks in the ${colorScheme} theme`, async () => {
+  test(`the demo with a recorded session, its importing and rebuilding controls and their notice pass the accessibility checks in the ${colorScheme} theme`, async () => {
     const { page, errors, close } = await openApp('?mock=1', undefined, undefined, { colorScheme });
     await seedRecordedSession(page);
-    await page.waitForSelector('#labelSpeakers:not([hidden])');
+    await page.waitForSelector('#rebuild:not([hidden])');
     assert.ok(await page.isVisible('#importAudio'));
-    assert.ok(await page.isVisible('#rebuild'));
     await assertAccessible(page, 'the demo with a recorded session');
     await page.click('#rebuild');
     await page.waitForFunction(() => !document.getElementById('toast').hidden);

@@ -1,6 +1,6 @@
 // A transcript made from a recording after the fact, rather than while listening: the recording is
-// transcribed in parts by the transcription model with speakers and word times (the same pass as
-// speaker labels, src/session/diarizer.js), where a stretch of words came back with too little
+// transcribed in parts by the transcription model with speakers and word times
+// (src/session/diarizer.js), where a stretch of words came back with too little
 // punctuation the text model puts it in (src/session/punctuate.js), the words are made into
 // sentence-sized lines, and the lines are translated (src/translation/batch.js). DOM-free: the
 // recording's samples, the diarizer, the punctuator, the translator and the ids are passed in. It neither reads nor writes a session: the
@@ -158,7 +158,7 @@ function numberByLines(lines) {
  *   GeminiTranslator (its own onUsage counts the translations); uid(): a new line id; signal:
  *   cancels everything; onProgress({ step: 'upload' | 'analyze', part, parts } |
  *   { step: 'punctuate' | 'translate', done, total });
- *   onUsage(usageMetadata, model) for each answer of the transcription model.
+ *   onUsage(usageMetadata, model) for each answer of the transcription model; onPart: as labelSpeakers.
  * Resolves with { segments, speakers, uncertain, model, failures, words, recordings }:
  *   segments: [{ id, elapsed, at?, src, tgt, lang?, tgts?, speaker? }] as a session keeps them;
  *   speakers: [{ id, name: '' }] numbered by first line (empty when none could be told apart);
@@ -180,6 +180,7 @@ export async function transcribeRecording({
   signal,
   onProgress = () => {},
   onUsage = () => {},
+  onPart,
   concurrency,
   wait,
   maxMs,
@@ -197,7 +198,7 @@ export async function transcribeRecording({
     signal,
     onProgress,
     onUsage,
-    requireSpeakers: false,
+    onPart,
     ...(maxMs && { maxMs }),
     ...(overlapMs && { overlapMs }),
   });

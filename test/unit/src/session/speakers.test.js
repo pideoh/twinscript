@@ -5,7 +5,6 @@ import { linesFromWords } from '../../../../src/session/recording-transcript.js'
 import {
   answerCoverage,
   answerStep,
-  assignSpeakers,
   CLIP_GAP_MS,
   CLIP_MS,
   CUT_MARGIN_MS,
@@ -22,7 +21,6 @@ import {
   MIN_STEP_MS,
   mergeWords,
   nextPartMax,
-  numberSpeakers,
   OVERLAP_MS,
   PART_MAX_MS,
   PIECE_GAP_MS,
@@ -33,7 +31,6 @@ import {
   recordingTimeline,
   referenceLayout,
   resolvePart,
-  SEGMENT_LEAD_MS,
   SHORT_ANSWER_FACTOR,
   SILENCE_LEVEL,
   STOP_GAP_MS,
@@ -47,7 +44,7 @@ import {
   wavBytes,
   wordsFromAnswer,
 } from '../../../../src/session/speakers.js';
-import { fakeDiarizer, RATE, synthAudio, truthAt } from '../../../support/speaker-service.js';
+import { fakeDiarizer, RATE, speakersIn, synthAudio, truthAt } from '../../../support/speaker-service.js';
 
 const MIN = 60_000;
 const word = (startMs, endMs, label) => ({ startMs, endMs, label });
@@ -632,18 +629,6 @@ test('parts are joined at the middle of their overlap', () => {
   );
 });
 
-test('speakers are numbered in the order they are first heard', () => {
-  const { speakers, words } = numberSpeakers([said('p2', 0, 1), said(null, 2, 3), said('p1', 4, 5), said('p2', 6, 7)]);
-  assert.deepEqual(speakers, [
-    { id: 's1', name: '' },
-    { id: 's2', name: '' },
-  ]);
-  assert.deepEqual(
-    words.map((w) => w.speaker),
-    ['s1', null, 's2', 's1'],
-  );
-});
-
 // ---------- whole recordings (with the stand-in service) ----------
 
 test('a short recording is labelled in one request without reference clips', async () => {
@@ -652,10 +637,10 @@ test('a short recording is labelled in one request without reference clips', asy
   const result = await labelSpeakers({ pieces, rate: RATE, diarizer: service });
   assert.equal(service.uploads.length, 1);
   assert.equal(service.uploads[0].samples.length, pieces[0].samples.length, 'only the recording is sent');
-  assert.equal(result.speakers.length, 2);
+  assert.equal(speakersIn(result.words), 2);
   assert.equal(result.uncertain, false);
   const ids = assertConsistent(result, truth);
-  assert.deepEqual([...ids.values()], ['s1', 's2']);
+  assert.deepEqual([...ids.values()], ['p1', 'p2']);
 });
 
 test('across several parts each speaker keeps one label, however the service numbers them', async () => {
@@ -665,7 +650,7 @@ test('across several parts each speaker keeps one label, however the service num
   const parts = [];
   const result = await labelSpeakers({ pieces, rate: RATE, diarizer: service, onPart: (r) => parts.push(r) });
   assert.equal(service.uploads.length, 3);
-  assert.equal(result.speakers.length, 3);
+  assert.equal(speakersIn(result.words), 3);
   assert.equal(result.uncertain, false);
   assertConsistent(result, truth);
   assert.ok(parts.slice(1).every((p) => p.clips.length === 3 && p.clips.every((c) => c.ok && c.share === 1)));
@@ -680,7 +665,7 @@ test('a speaker silent during the overlap is still recognised in the next part b
   const service = fakeDiarizer();
   const result = await labelSpeakers({ pieces, rate: RATE, diarizer: service });
   assert.ok(service.uploads.length >= 2);
-  assert.equal(result.speakers.length, 3);
+  assert.equal(speakersIn(result.words), 3);
   assertConsistent(result, truth);
 });
 
@@ -688,27 +673,14 @@ test('a speaker first heard in a later part is a new speaker', async () => {
   const turns = [...cycle([0, 1], 110), ...cycle([0, 1, 3], 30)];
   const { pieces, truth } = synthAudio(turns);
   const result = await labelSpeakers({ pieces, rate: RATE, diarizer: fakeDiarizer() });
-  assert.equal(result.speakers.length, 3);
+  assert.equal(speakersIn(result.words), 3);
   const ids = assertConsistent(result, truth);
-  assert.equal(ids.get(3), 's3');
+  assert.equal(ids.get(3), 'p3');
 });
 
 // ---------- segments ----------
 
-test('each line gets the speaker with the most speaking time in its span of the recording', () => {
-  const timeline = recordingTimeline([{ elapsedStart: 0, durationMs: 30_000 }]);
-  const lead = SEGMENT_LEAD_MS;
-  const segments = [{ elapsed: lead }, { elapsed: 10_000 + lead }, { elapsed: 20_000 + lead }];
-  const words = [
-    said('s1', 0, 6000),
-    said('s2', 6000, 10_000), // less than s1 in the first line
-    said('s2', 10_000, 15_000),
-    said('s1', 15_000, 20_000), // as long as s2: a tie
-  ];
-  assert.deepEqual(assignSpeakers(segments, words, timeline), ['s1', null, null]);
-});
-
-test('lines outside every recording get no speaker, and later recordings are found by their start', () => {
+test('lines outside every recording have no span, and later recordings are found by their start', () => {
   // Recorded from 0 to 10 s and, after a stop and a start without recording, from 20 s to 30 s of
   // the session's time; in audio time the second recording follows the first at 10 s.
   const timeline = recordingTimeline([
@@ -723,14 +695,6 @@ test('lines outside every recording get no speaker, and later recordings are fou
     { startMs: 11_000, endMs: 20_000 },
     null,
   ]);
-  const words = [said('s1', 3000, 5000), said('s2', 12_000, 15_000)];
-  assert.deepEqual(assignSpeakers(segments, words, timeline), ['s1', null, 's2', null]);
-});
-
-test('a line with no words in its span has no speaker', () => {
-  const timeline = recordingTimeline([{ elapsedStart: 0, durationMs: 20_000 }]);
-  assert.deepEqual(assignSpeakers([{ elapsed: 5000 }], [said(null, 4000, 6000)], timeline), [null]);
-  assert.deepEqual(assignSpeakers([{ elapsed: 5000 }], [], timeline), [null]);
 });
 
 // ---------- WAV ----------

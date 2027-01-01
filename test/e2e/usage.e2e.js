@@ -51,7 +51,7 @@ test('a session shows its requests, tokens and estimated cost, and the totals ke
   assert.match(listening[5], /^\$0\.\d+$/);
   assert.deepEqual(translation, ['翻訳', '', '2', '2,000', '400', '$0.0016']);
   assert.deepEqual(summary, ['要約', '', '0', '0', '0', '$0.00']);
-  assert.deepEqual(speakers, ['話者の識別', '', '0', '0', '0', '$0.00']);
+  assert.deepEqual(speakers, ['録音の文字起こし', '', '0', '0', '0', '$0.00']);
   assert.deepEqual(questions, ['質問', '', '0', '0', '0', '$0.00']);
   assert.deepEqual(total.slice(0, 5), ['合計', listening[1], '2', '2,000', '400']);
   assert.match(total[5], /^\$0\.\d+$/);

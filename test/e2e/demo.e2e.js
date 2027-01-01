@@ -42,24 +42,15 @@ test('the demo shows the control to import an audio file; pressing it says it ne
   await close();
 });
 
-test('a recorded session in the demo offers speaker labels and rebuilding; pressing either says it needs the real service and changes nothing', async () => {
+test('a recorded session in the demo offers rebuilding; pressing it says it needs the real service and changes nothing', async () => {
   const { page, errors, close } = await openApp('?mock=1');
   const service = await mockSpeakers(page);
   const seen = watch(page);
   await seedRecordedSession(page);
-  await page.waitForSelector('#labelSpeakers:not([hidden])');
+  await page.waitForSelector('#rebuild:not([hidden])');
   assert.ok(await page.isVisible('#speakerTools'));
-  assert.ok(await page.isVisible('#rebuild'));
   assert.ok(await page.isVisible('#rebuildTools'));
   const before = await storedSessions(page);
-
-  await page.click('#labelSpeakers');
-  await toastShown(page, NOT_IN_DEMO);
-  assert.equal(await page.getAttribute('#labelSpeakers', 'aria-busy'), 'false', 'nothing is being labelled');
-  assert.ok(await page.isHidden('#cancelSpeakers'));
-  await page.evaluate(() => {
-    document.getElementById('toast').textContent = '';
-  });
 
   await page.click('#rebuild');
   await toastShown(page, NOT_IN_DEMO);

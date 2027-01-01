@@ -365,34 +365,22 @@ const summaryPanel = createSummaryPanel({
   mock: MOCK,
 });
 
-// ---------- speaker labels ----------
-// After a session, who spoke when is told from its recording (src/ui/speaker-panel.js); the rules
-// about a session's labels are in src/session/speaker-labels.js. Speaker names and the speaker
-// control of each line are also used by the transcript, the summary and the export.
+// ---------- speakers ----------
+// The speakers of a session and what can be done with them (src/ui/speaker-panel.js); the rules about a
+// session's labels are in src/session/speaker-labels.js. Speaker names and the speaker control of
+// each line are also used by the transcript, the summary and the export.
 const speakerPanel = createSpeakerPanel({
   els,
   t,
   octicon,
-  store,
-  storage: browserStorage,
-  toast,
-  errorText,
   getCurrent: () => current,
   getRun: () => run,
-  getApiKey: settingsDialog.apiKey,
-  openSettings: settingsDialog.open,
-  flushSaves: saver.flushSaves,
   markDirty: saver.markDirty,
-  isDeleted: (sess) => saver.isForgotten(sess),
-  recordUsage: (sess, usage) => usageLog.recordUsage(sess, usage), // the usage log is made below
-  renderSummary: summaryPanel.render,
-  debug: DEBUG,
-  demo: MOCK,
   isRebuilding: (sess) => rebuildPanel.isRebuilding(sess), // the rebuild panel is made below
 });
 
 // ---------- changing a finished transcript ----------
-// The transcript made again from the recording, and the one made while listening put back
+// The transcript made again from the recording, with its speakers, and the one made while listening put back
 // (src/ui/rebuild-panel.js; the rules are in src/session/rebuild.js), and a line corrected by hand
 // (src/ui/line-editor.js; the rules are in src/session/corrections.js).
 // What these and the import share.
@@ -400,7 +388,6 @@ const shared = {
   els,
   t,
   store,
-  storage: browserStorage,
   settings,
   toast,
   errorText,
@@ -421,10 +408,10 @@ const renderMadeFrom = () => {
 const rebuildPanel = createRebuildPanel({
   ...shared,
   flushSaves: saver.flushSaves,
-  isLabeling: speakerPanel.isLabeling,
   showTranscript: view.showAll,
   showLineError: view.showError,
   renderSummary: renderMadeFrom,
+  debug: DEBUG,
 });
 const { isRebuilding } = rebuildPanel;
 const lineEditor = createLineEditor({ ...shared, view, isRebuilding, onCorrected: renderMadeFrom });

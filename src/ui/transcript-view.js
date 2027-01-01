@@ -130,7 +130,7 @@ export function createTranscriptView({
     const timeEl = document.createElement('div');
     timeEl.className = 'time';
     timeEl.textContent = formatElapsed(seg.elapsed);
-    // Who said it, once the speakers are labelled; shown only in the transcript (not the caption zone).
+    // Who said it, when the session has speakers; shown only in the transcript (not the caption zone).
     const speakerEl = document.createElement('button');
     speakerEl.type = 'button';
     speakerEl.className = 'speaker';

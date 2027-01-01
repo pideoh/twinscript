@@ -52,8 +52,8 @@ test('a rebuild says what changes, replaces lines, translations and speakers, su
   const asked = confirms(page);
   const service = await mockSpeakers(page, { analyze: () => ({ body: rebuildAnswer() }) });
   const translations = await mockLineTranslation(page);
-  assert.equal(await page.textContent('#rebuild'), '文字起こしを作り直す');
-  assert.equal(await page.getAttribute('#rebuild', 'title'), '録音から、文字起こしをもう一度作ります');
+  assert.equal(await page.textContent('#rebuild'), '録音から作り直す');
+  assert.equal(await page.getAttribute('#rebuild', 'title'), '録音から、文字起こし・話者・訳文をもう一度作ります');
   assert.ok(await page.isHidden('#restoreTranscript'), 'nothing to restore yet');
 
   // The confirmation says what changes, every time.
@@ -81,7 +81,14 @@ test('a rebuild says what changes, replaces lines, translations and speakers, su
     translations,
     REBUILT_LINES.map((l) => l.text),
   );
+  // One upload of a 16 kHz mono WAV of the whole recording, analysed and then deleted.
   assert.equal(service.uploads.length, 1);
+  const start = service.uploads[0].headers;
+  assert.equal(start['x-goog-upload-header-content-type'], 'audio/wav');
+  assert.equal(Number(start['x-goog-upload-header-content-length']), 44 + 20 * 16_000 * 2);
+  assert.equal(start['x-goog-api-key'], 'test-key');
+  assert.equal(service.analyses[0].model, 'models/gemini-3.5-transcribe');
+  assert.equal(service.analyses[0].generation_config.transcription_config.mode.diarization_mode, 'speaker');
   assert.equal(service.analyses[0].generation_config.transcription_config.mode.timestamp_granularities[0], 'word');
   assert.deepEqual(service.deleted, ['files/f1']);
   assert.deepEqual(service.punctuations, [], 'punctuated speech is not sent for punctuation');
@@ -127,7 +134,7 @@ test('a rebuild says what changes, replaces lines, translations and speakers, su
   const usage = await page
     .locator('#usageSession tr')
     .evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent)));
-  assert.equal(usage.find((r) => r[0] === '話者の識別')?.[2], '1');
+  assert.equal(usage.find((r) => r[0] === '録音の文字起こし')?.[2], '1');
   assert.equal(usage.find((r) => r[0] === '翻訳')?.[2], '4');
   await page.click('#usageDialog .dialog-footer button');
 
@@ -150,6 +157,45 @@ test('a rebuild says what changes, replaces lines, translations and speakers, su
   assert.equal(await keptTranscript(page, id), null, 'the rebuilt one is dropped');
   await reload(page);
   await page.waitForFunction(() => document.querySelectorAll('#log .seg').length === 4);
+  assert.deepEqual(await shownLines(page), SEEDED);
+  assert.deepEqual(errors, []);
+  await close();
+});
+
+test('lines from a stretch without a recording stay in place, and the confirmation says so', async () => {
+  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
+  const unrecorded = { elapsed: 25_000, src: 'Said with recording off.', tgt: '録音なしの発言。', speaker: 's3' };
+  await seedRecordedSession(page, {
+    lines: [...RECORDED_LINES, unrecorded],
+    extra: { activeMs: 30_000, speakerLabels: { speakers: [{ id: 's3', name: 'Carol', byHand: true }] } },
+  });
+  await mockSpeakers(page, { analyze: () => ({ body: rebuildAnswer() }) });
+  const translations = await mockLineTranslation(page);
+  await page.click('#rebuild');
+  assert.equal(await page.textContent('#rebuildUnrecorded'), '録音のない部分の 1 行は、そのまま残ります。');
+  await page.click('#rebuildConfirm');
+  await page.waitForFunction(() => document.getElementById('toast').textContent.includes('作り直しました'));
+  assert.deepEqual(await shownLines(page), [...REBUILT, [unrecorded.src, unrecorded.tgt]]);
+  assert.deepEqual(await lineSpeakers(page), ['話者1', '話者2', '話者1', '話者2', 'Carol']);
+  assert.ok(!translations.includes(unrecorded.src), 'it is not translated again');
+  assert.match(await toastText(page), /（4 行）/);
+  await saved(page);
+  await reload(page);
+  await page.waitForFunction(() => document.querySelectorAll('#log .seg').length === 5);
+  assert.deepEqual(await shownLines(page), [...REBUILT, [unrecorded.src, unrecorded.tgt]]);
+  assert.deepEqual(errors, []);
+  await close();
+});
+
+test('an answer cut off also for a short part is an error, every upload is deleted and nothing changes', async () => {
+  const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
+  await seedNamedSession(page);
+  const service = await mockSpeakers(page, { analyze: () => ({ body: rebuildAnswer({ status: 'incomplete' }) }) });
+  await confirmRebuild(page);
+  await page.waitForFunction(() => document.getElementById('toast').dataset.variant === 'critical');
+  assert.match(await toastText(page), /短く区切っても、解析が途中で終わりました.*何も変わっていません/);
+  assert.equal(service.analyses.length, 2, 'a recording this short is sent once more as it is');
+  assert.deepEqual(service.deleted, ['files/f1', 'files/f2']);
   assert.deepEqual(await shownLines(page), SEEDED);
   assert.deepEqual(errors, []);
   await close();
@@ -180,7 +226,6 @@ test('the progress is shown; cancelling, while transcribing or translating, leav
   assert.ok(await page.isVisible('#cancelRebuild'));
   assert.ok(await page.isDisabled('#toggle'), 'this session cannot be listened to meanwhile');
   assert.ok(await page.isHidden('#editSpeakers'), 'nor its speakers edited');
-  assert.equal(await page.getAttribute('#labelSpeakers', 'aria-disabled'), 'true');
   await showTab(page, 'summary');
   assert.ok(await page.isVisible('#summaryContent'), 'the rest of the session can be read');
   await showTab(page, 'transcript');
