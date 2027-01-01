@@ -37,6 +37,18 @@ const recording = new Map(); // page -> the origin of its server, while its cove
 async function startCoverage(page, closers, origin) {
   await page.coverage.startJSCoverage({ resetOnNavigation: false });
   recording.set(page, origin);
+  // Chrome forgets what a page ran once it loads again, so that is written before, and recording goes on.
+  for (const move of ['reload', 'goto']) {
+    const go = page[move].bind(page);
+    page[move] = async (...args) => {
+      if (recording.has(page) && page.url().startsWith(origin)) {
+        await writeCoverage(page);
+        await page.coverage.startJSCoverage({ resetOnNavigation: false });
+        recording.set(page, origin);
+      }
+      return go(...args);
+    };
+  }
   // Coverage can only be read from an open page, so closing it (or its context) writes it first.
   for (const target of closers) {
     const close = target.close.bind(target);
