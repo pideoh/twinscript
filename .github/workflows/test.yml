@@ -5,10 +5,14 @@ on:
     branches: [main]
 permissions:
   contents: read
+# A newer push to a pull request ends the run of the older one. Every commit on main is tested.
+concurrency:
+  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # Whether the change can affect the app or its checks (scripts/ci-changes.js says which files are
-  # docs only). When it cannot, the browser tests, the unit tests on other systems and the desktop
-  # tests are skipped; the commit check, lint and the unit tests on Linux always run.
+  # docs only). When it cannot, the unit tests on other systems, the screen and desktop tests
+  # and the coverage are skipped; the commit check, lint and the unit tests on Linux always run.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -49,18 +53,7 @@ jobs:
         run: node scripts/check-commits.js --title "$TITLE" "$BASE..$HEAD"
       - run: npm ci
       - run: npm run lint
-      # Unit tests with a coverage summary in the log.
-      - run: node --test --experimental-test-coverage "test/unit/**/*.test.js"
-      # The test files run in parallel. Node's default is one fewer than the CPU count, which is a
-      # single file at a time on a two-core runner; the tests mostly wait, so four at once is fine.
-      # Chrome's coverage of each page is written to dist/e2e-coverage (see scripts/e2e-coverage.mjs).
-      - run: node --test --test-concurrency=4 "test/e2e/*.e2e.js"
-        if: needs.changes.outputs.app == 'true'
-        env:
-          E2E_COVERAGE: dist/e2e-coverage
-      # Which lines of src/ the browser tests ran, in the log.
-      - run: node scripts/e2e-coverage.mjs dist/e2e-coverage
-        if: needs.changes.outputs.app == 'true'
+      - run: npm test
 
   # The unit tests cover path handling and process rules for the desktop app, which differ by OS.
   unit-other-os:
@@ -78,20 +71,28 @@ jobs:
           node-version: 22
       - run: npm test
 
-  # The browser tests against the desktop app (Electron), on the systems it ships for. No secrets and
-  # no API key: the Gemini endpoints are mocked as in the browser run. Nothing asks the runner for a
-  # permission: the microphone is Chromium's fake device, PC audio is a stand-in in the page, and the
-  # API key store is kept in memory instead of the keychain (test/e2e/helpers/desktop.js).
+  # The screen tests against the desktop app (Electron): all of them on Windows, and on macOS the files
+  # whose subject differs between systems (test:e2e:macos in package.json; docs/testing.md). No secrets and
+  # no API key: the Gemini endpoints are mocked. Nothing asks the runner for a permission: the microphone is
+  # Chromium's fake device, PC audio is a stand-in in the page, and the API key store is kept in memory
+  # instead of the keychain (test/e2e/helpers/desktop.js).
   e2e-desktop:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
-        shard: [1, 2, 3, 4]
+        include:
+          - { os: windows-latest, shard: 1 }
+          - { os: windows-latest, shard: 2 }
+          - { os: windows-latest, shard: 3 }
+          - { os: windows-latest, shard: 4 }
+          - { os: macos-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    env:
+      # Prints why a desktop app was closed instead of being given to the next test.
+      E2E_DESKTOP_DEBUG: 1
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -99,22 +100,52 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Each job runs a quarter of the test files (Node's --test-shard). It is given through
+      # On Windows each job runs a quarter of the test files (Node's --test-shard). It is given through
       # NODE_OPTIONS because Node reads it only before the file pattern, which the npm script ends with.
+      # What the pages ran is written to dist/e2e-coverage, for the job `coverage`.
       - run: npm run test:e2e:desktop
+        if: runner.os == 'Windows'
         env:
           NODE_OPTIONS: --test-shard=${{ matrix.shard }}/4
-          # Prints why a desktop app was closed instead of being given to the next test.
-          E2E_DESKTOP_DEBUG: 1
+          E2E_COVERAGE: dist/e2e-coverage
+      - run: npm run test:e2e:macos
+        if: runner.os == 'macOS'
       # What only Electron has: the preload, the encrypted key, windows, shortcuts. Once per system.
       - run: npm run test:app
-        if: matrix.shard == 1
+        if: runner.os == 'macOS' || matrix.shard == 1
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Windows'
+        with:
+          name: e2e-coverage-${{ matrix.shard }}
+          path: dist/e2e-coverage
+          retention-days: 1
+
+  # Fails when the tests reach less than the floors of docs/testing.md; the log lists the uncovered lines.
+  coverage:
+    needs: e2e-desktop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: e2e-coverage-*
+          path: dist/e2e-coverage
+          merge-multiple: true
+      - run: >-
+          node --test --experimental-test-coverage
+          --test-reporter=dot --test-reporter-destination=stdout
+          --test-reporter=lcov --test-reporter-destination=dist/unit.lcov
+          "test/unit/**/*.test.js"
+      - run: node scripts/e2e-coverage.mjs dist/e2e-coverage --check dist/unit.lcov
 
   # The one check of this workflow a merge requires: it passes when every other job passed or was
   # skipped (a docs-only change), and fails when one failed or was cancelled. A job skipped as a
   # whole never shows its matrix names, so those cannot be required themselves.
   ci:
-    needs: [changes, test, unit-other-os, e2e-desktop]
+    needs: [changes, test, unit-other-os, e2e-desktop, coverage]
     if: always()
     runs-on: ubuntu-latest
     steps:

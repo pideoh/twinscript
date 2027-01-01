@@ -37,7 +37,7 @@ comment rather than expecting a description here, and keep it true when the file
 - `npm run lint`: Biome checks formatting and lint rules; `npm run format` applies the fixes. Run before committing.
 - `npm test`: unit tests. Run after every logic change.
 - `npm run test:e2e`: only when `src/app.js`, `src/speech/audio.js`, HTML or CSS changed.
-- `npm run test:e2e:desktop`: the same browser tests against the desktop app (opens windows; CI runs it on macOS and Windows).
+- `npm run test:e2e:desktop`: the same browser tests against the desktop app (opens windows; CI runs it on Windows, and `test:e2e:macos`, the part that depends on the system, on macOS).
 - `npm run test:e2e:coverage`: the browser tests, then a table of what they cover in `src/` (line % per file, uncovered ranges).
 - `npm start`: http://localhost:5173 (`?mock=1` for a demo without a key, `?debug=1` to log raw recognizer output, download a recognizer trace and use an audio file as input; see `docs/tuning.md`).
 - `npm run app`: start the desktop app. `npm run test:app` only when `app/` or the caption window changed.

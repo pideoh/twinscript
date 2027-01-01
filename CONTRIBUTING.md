@@ -43,13 +43,13 @@ npm run test:service   # the real Gemini API (needs a key and a Mac); before a r
 ```
 
 A pull request is ready for review when the check `ci` is green. It passes when every other job of the test
-workflow passed or was skipped: `test` (the commit and title check, lint and unit tests on Linux, then the browser
-tests), `unit-other-os` (unit tests on macOS and Windows) and `e2e-desktop` (the browser tests against the desktop
-app on macOS and Windows, each split into four jobs that run a quarter of the test files: `e2e-desktop
-(macos-latest, 1)` to `e2e-desktop (windows-latest, 4)`). When a pull request changes only files those tests cannot
+workflow passed or was skipped: `test` (the commit and title check, lint and unit tests on Linux), `unit-other-os`
+(unit tests on macOS and Windows), `e2e-desktop` (the browser tests against the desktop app: all of them on Windows,
+split into four jobs, and on macOS those that depend on the system) and `coverage`
+([docs/testing.md](docs/testing.md) has the floors). When a pull request changes only files those tests cannot
 check (Markdown files, `docs/`, `website/`, `LICENSE`, `.claude/`, and under `.github/` the workflows
 other than `test.yml`, `dependabot.yml`, the issue and discussion forms and the pull request template), the job
-`changes` says so and the browser tests, `unit-other-os` and `e2e-desktop` are skipped; anything else runs them all
+`changes` says so and `unit-other-os`, `e2e-desktop` and `coverage` are skipped; anything else runs them all
 (`scripts/ci-changes.js`).
 
 - Tests come with every behavior change, and docs with every change users can see: the website's pages in
