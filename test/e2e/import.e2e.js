@@ -196,9 +196,26 @@ test('the progress is shown in the dialog; cancelling, while transcribing or tra
   await page.click('#importConfirm');
   await page.waitForFunction(() => document.getElementById('importStatus').textContent.includes('翻訳'));
   assert.equal(await page.textContent('#importStatus'), '翻訳しています（0/4 行）…');
+  // The dialog closes at once, but its close event can come later than the last translation (seen on a
+  // busy machine): here it is held back until the lines are all translated.
+  await page.evaluate(() => {
+    const dialog = document.getElementById('importDialog');
+    dialog.addEventListener(
+      'close',
+      (e) => {
+        e.stopImmediatePropagation();
+        window.lateClose = () => dialog.dispatchEvent(new Event('close'));
+      },
+      { capture: true, once: true },
+    );
+  });
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => !document.getElementById('importDialog').open);
+  await page.waitForFunction(() => !document.getElementById('importDialog').open && window.lateClose);
   release();
+  await page.waitForFunction(() => document.getElementById('importStatus').textContent.includes('4/4'));
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve))); // what follows the last line has run
+  await page.evaluate(() => window.lateClose());
+  await page.waitForFunction(() => document.getElementById('toast').textContent.includes('中止'));
   await saved(page);
   assert.deepEqual(await storedSessions(page), []);
   assert.deepEqual(await storedAudio(page), []);
