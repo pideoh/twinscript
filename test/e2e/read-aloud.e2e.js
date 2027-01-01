@@ -155,17 +155,3 @@ test('in the Windows desktop app reading aloud is not offered while PC audio is 
   assert.deepEqual(errors, []);
   await close();
 });
-
-// Waits until `count` distinct translation lines are finished, the last sentence's included.
-const _linesFinished = (page, count) =>
-  page.waitForFunction(
-    (n) =>
-      new Set(
-        [...document.querySelectorAll('.seg .tgt-line:not(.pending) .tgt-text')]
-          .map((t) => t.textContent)
-          .filter((t) => t.startsWith('[')),
-      ).size === n,
-    count,
-  );
-const _readAloudOptions = (page) =>
-  page.locator('#readAloud option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]));

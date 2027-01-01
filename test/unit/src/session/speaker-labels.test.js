@@ -41,8 +41,6 @@ test('a line without a speaker, or one not in the list, shows no name', () => {
   assert.equal(speakerName({}, 's1', t), '');
 });
 
-const _finished = { segments: [{ src: '' }, { src: 'Hello' }], recordings: [{ durationMs: 5000 }] };
-
 test('a speaker name is kept on one line,trimmed and cut to the longest name allowed', () => {
   assert.equal(cleanSpeakerName('  Aiko \n Tanaka\t'), 'Aiko Tanaka');
   assert.equal(cleanSpeakerName('   '), '');

@@ -8,9 +8,6 @@ import { listening, mockGemini, reload, setup, updateCalls, updatesBridge } from
 const { openApp } = setup();
 
 const notice = (page) => page.locator('#updateNotice');
-const _ageLastCheck = (page) =>
-  page.evaluate(() => {
-    const state = JSON.parse(localStorage.getItem('rt-update'));
     localStorage.setItem('rt-update', JSON.stringify({ ...state, checkedAt: Date.now() - 25 * 60 * 60 * 1000 }));
   });
 

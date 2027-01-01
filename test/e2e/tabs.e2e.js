@@ -8,16 +8,6 @@ import { listening, mockGemini, seedRecordedSession, setup, shownTab, showTab, t
 
 const { openApp } = setup();
 
-// For each tab: its name, whether it is selected, its tabindex, and whether its panel is shown.
-const _tabState = (page) =>
-  page.locator('[role="tab"]').evaluateAll((tabs) =>
-    tabs.map((tab) => ({
-      name: tab.dataset.view,
-      selected: tab.getAttribute('aria-selected'),
-      tabindex: tab.getAttribute('tabindex'),
-      panel: !document.getElementById(tab.getAttribute('aria-controls')).hidden,
-    })),
-  );
 // The ids of the visible buttons with the primary (green) look: their background is Primer's primary one.
 const primaryButtons = (page) =>
   page.evaluate(() => {

@@ -20,11 +20,6 @@ const { openApp } = setup();
 
 const SERVER_ERROR = { status: 500, body: { error: { code: 500, message: 'The model is overloaded.' } } };
 const RATE_LIMITED = { status: 429, body: { error: { code: 429, message: 'Resource exhausted.' } } };
-const _KEY_BLOCKED = {
-  status: 403,
-  body: { error: { code: 403, message: 'Requests from this API key are blocked.' } },
-};
-const _NETWORK_DOWN = { network: true };
 const OK = (text) => `訳:${text}`;
 // Waits until `count` rows are finished and each has text (a translation or an error) in it.
 const settled = (page, count) =>
@@ -33,7 +28,6 @@ const settled = (page, count) =>
     return rows.length === n && rows.every((r) => r.querySelector('.tgt').textContent !== '');
   }, count);
 const requestsMade = (seen, n) => () => seen.length >= n;
-const _flat = (row) => row.lines.map((l) => [l.tag, l.text, l.error]);
 
 test('a sentence that keeps failing with a server error is tried again after 1.5, 3 and 6 seconds, then the line shows the error and the next sentence is translated', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key', interimTranslate: false });
@@ -174,15 +168,3 @@ test('an answer with no text says on the line that no translation came back, is 
   assert.deepEqual(errors, []);
   await close();
 });
-
-const _THREE = { apiKey: 'test-key', interimTranslate: false, langA: 'en-US', langB: 'fr-FR', langC: 'ja-JP' };
-const _identified = (language) => JSON.stringify({ language });
-const _tagged = ({ text, into }) => `[${into}] ${text}`;
-const _linesDone = (page, rows, lines) =>
-  page.waitForFunction(
-    ([r, l]) =>
-      document.querySelectorAll('.seg:not(.live)').length === r &&
-      document.querySelectorAll('.seg:not(.live) .tgt-line').length === l &&
-      document.querySelectorAll('.seg:not(.live) .tgt-line.pending').length === 0,
-    [rows, lines],
-  );
