@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  checkFloors,
+  FLOORS,
   fileFigures,
   formatRanges,
   lineCoverage,
   mergeStates,
   offsetStates,
+  parseLcov,
   sourcePath,
   total,
   uncoveredRanges,
@@ -101,4 +104,62 @@ test('only the app’s own scripts under /src/ are counted', () => {
   assert.equal(sourcePath('http://127.0.0.1:5000/test/e2e/x.js'), null);
   assert.equal(sourcePath(''), null);
   assert.equal(sourcePath('http://127.0.0.1:5000/index.html'), null);
+});
+
+test('a line is reached when any of its code ran', () => {
+  const source = 'const a = b ? 1 : 2;\nc();\n}';
+  const ran = Int8Array.from(source, (_, i) => (i < 13 ? 1 : 0));
+  assert.deepEqual(lineCoverage(source, ran), [false, false, null]);
+  assert.deepEqual(lineCoverage(source, ran, true), [true, false, null]);
+});
+
+test('the coverage of the unit tests is read from an lcov report', () => {
+  const report = 'TN:\nSF:src/a.js\nDA:1,3\nDA:2,0\nBRF:4\nBRH:3\nLF:2\nLH:1\nend_of_record\n';
+  assert.deepEqual(
+    [...parseLcov(report)],
+    [['src/a.js', { lines: 2, linesHit: 1, branches: 4, branchesHit: 3, ran: new Set([1]) }]],
+  );
+});
+
+test('each floor counts its own files and the tests meant for them, and one below fails', () => {
+  const text = 'a();\nb();';
+  const run = (file, ...lines) => ({
+    file,
+    text,
+    states: Int8Array.from(text, (_, i) => lines[i < 5 ? 0 : 1]),
+  });
+  const unit = (ran) => ({ lines: 2, linesHit: ran.length, branches: 2, branchesHit: ran.length, ran: new Set(ran) });
+  const runs = [
+    run('src/session/a.js', 0, 0),
+    run('src/ui/b.js', 1, 1),
+    run('src/speech/audio.js', 1, 0), // needs a browser: no logic target, but in the whole
+    run('src/ui/locales/ja.js', 0, 0), // not counted
+    run('src/debug/c.js', 0, 0), // not counted
+  ];
+  const percents = (coverage) => checkFloors(runs, coverage).map((x) => [Math.round(x.percent), x.ok]);
+  assert.equal(FLOORS.length, 4);
+  assert.deepEqual(
+    percents(
+      new Map([
+        ['src/session/a.js', unit([1, 2])],
+        ['src/speech/audio.js', unit([2])],
+      ]),
+    ),
+    [
+      [100, true],
+      [100, true],
+      [100, true],
+      [100, true],
+    ],
+  );
+  assert.deepEqual(
+    percents(new Map()),
+    [
+      [0, false],
+      [0, false],
+      [100, true],
+      [50, false],
+    ],
+    'a logic file no unit test loads is not covered',
+  );
 });

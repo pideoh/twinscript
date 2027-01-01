@@ -18,7 +18,8 @@ Run one file with `node --test test/unit/src/speech/segmenter.test.js`.
 
 `npm test` covers only the files the unit tests load. To see which lines of `src/` the browser tests run,
 `npm run test:e2e:coverage` runs them with Chrome's coverage on (raw files in `dist/e2e-coverage/`) and
-prints a table per file; `scripts/e2e-coverage.mjs` says how a line is counted.
+prints a table per file; `scripts/e2e-coverage.mjs` says how a line is counted. CI checks the floors of
+[docs/testing.md](../docs/testing.md).
 
 `npm run test:e2e:desktop` runs the same browser tests against the desktop app instead of Chrome: it
 first has the `electron` package fetch its binary if it is missing (`install-electron`; otherwise the
@@ -28,10 +29,10 @@ after a test, its app is brought back to the state of a fresh launch and checked
 is not possible or the test failed (the comment at the top of `desktop.js` lists what is reset);
 `shared-app.e2e.js` checks it. `openApp(…, { fresh: true })` gives one test an app of its own, and
 `E2E_DESKTOP_FRESH=1` every test (`E2E_DESKTOP_DEBUG=1` prints why an app was not reused). It opens real
-windows, so it needs a display; CI runs it on macOS and Windows (`e2e-desktop`, four jobs per system, each
-with a quarter of the files through Node's `--test-shard`, given in `NODE_OPTIONS`:
-`NODE_OPTIONS=--test-shard=1/4 npm run test:e2e:desktop` runs the first quarter locally). CI skips it, the
-browser tests in Chrome and the unit tests on macOS and Windows when a change touches only docs, the websites or
+windows, so it needs a display; CI runs it on Windows (`e2e-desktop`, four jobs, each with a
+quarter of the files through Node's `--test-shard`, given in `NODE_OPTIONS`:
+`NODE_OPTIONS=--test-shard=1/4 npm run test:e2e:desktop` runs the first quarter locally), and on macOS the
+files whose subject differs between systems (`npm run test:e2e:macos`). CI skips both and the unit tests on macOS and Windows when a change touches only docs, the websites or
 workflows other than the test workflow (`scripts/ci-changes.js` lists them); the unit tests on Linux always run. The differences are
 kept in the helpers, so a test reads the same for both:
 

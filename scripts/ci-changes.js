@@ -1,5 +1,5 @@
 // Whether a change can affect the app or its checks, for the `changes` job of the test workflow:
-// the browser tests, the unit tests on macOS and Windows and the desktop tests run only when it
+// the browser and desktop tests, their coverage and the unit tests on macOS and Windows run only when it
 // can. A change is docs only when every file it touches is docs here (isDocs): Markdown anywhere,
 // docs/, the website (website/, which has checks of its own), the license, .claude/, and
 // under .github/ what the test workflow does not use: the other workflows, Dependabot's settings,

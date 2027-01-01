@@ -10,7 +10,9 @@ import { DESKTOP, desktopOf, desktopOnly, download, setup } from './helpers.js';
 const { openApp } = setup();
 
 const SHARED = desktopOnly('the desktop apps of a file are shared');
-const reused = { skip: !DESKTOP ? SHARED.skip : process.env.E2E_DESKTOP_FRESH === '1' && 'E2E_DESKTOP_FRESH=1' };
+// With coverage recorded each page has an app of its own, as with E2E_DESKTOP_FRESH=1.
+const fresh = ['E2E_DESKTOP_FRESH', 'E2E_COVERAGE'].find((name) => process.env[name]);
+const reused = { skip: !DESKTOP ? SHARED.skip : fresh && `${fresh} is set` };
 let first, second;
 // The window size of a freshly launched app: 1280 x 720, or less on a smaller screen (a CI runner's).
 let launchSize;

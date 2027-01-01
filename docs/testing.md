@@ -33,7 +33,7 @@ The packaged app is started once on each system when a release is built.
 ## Coverage
 
 Coverage shows what no test reaches. It does not show that a result is checked, so a test is never written for the
-number alone. CI fails below these:
+number alone. The job `coverage` fails below these (`scripts/e2e-coverage.mjs`):
 
 | | Lines | Branches |
 | --- | --- | --- |
@@ -41,15 +41,17 @@ number alone. CI fails below these:
 | The screen (`src/ui/`, `src/app.js`), by screen tests | 90 % | |
 | All of `src/`, by any test | 97 % | |
 
+For the screen, a line counts only when all its code ran. For all of `src/`, it counts when any of it ran.
+
 Left out of the logic: `speech/audio.js`, `speech/recorder.js` and `speech/pcm-worklet.js`, which need a browser.
-Debug tools and the demo have no target.
+Debug tools, the demo and the message catalogs have no target.
 
 ## Adding a test
 
 1. Is it a decision or a calculation? Unit, with every case.
 2. Does it only show that two parts are connected? Integration, with one case.
 3. Does it need the page? Extend the screen test of that feature. A new screen test is for a new path a user takes.
-4. Does it differ between systems? Mark the screen test for macOS too, or put it under desktop.
+4. Does it differ between systems? Put it in a file that `test:e2e:macos` in `package.json` names, or under desktop.
 
 A bug gets a test at the lowest level that shows it, and that test fails before the fix.
 

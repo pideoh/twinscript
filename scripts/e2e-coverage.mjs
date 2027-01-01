@@ -3,12 +3,14 @@
 // screen run only in Chrome. With E2E_COVERAGE=<directory>, test/e2e/helpers/app.js writes Chrome's raw
 // JavaScript coverage of each page there (one JSON file per page); this script reads them:
 //
-//   node scripts/e2e-coverage.mjs <directory> [--min <percent>] [--json <file>]
-//   node scripts/e2e-coverage.mjs --run [<directory>] [--min …] [--json …] [-- <node --test options>]
+//   node scripts/e2e-coverage.mjs <directory> [--check <lcov file>] [--json <file>]
+//   node scripts/e2e-coverage.mjs --run [<directory>] [--json …] [-- <node --test options>]
 //
 // --run empties the directory (default dist/e2e-coverage), runs the browser tests with collection on and
-// then prints the report; it exits with the tests' code when they fail. --min exits 1 when the total is
-// below the percentage; --json writes the per-file figures.
+// then prints the report; it exits with the tests' code when they fail. --json writes the per-file figures.
+// --check takes the unit tests' coverage as Node's lcov reporter writes it (.github/workflows/test.yml has the
+// command) and exits 1 when something is below its floor (FLOORS; docs/testing.md). The totals are made here
+// from the figures per file: the total Node prints also counts files it was told to leave out.
 //
 // Every .js file under src/ is listed, so a file no page loaded shows as 0% rather than being left out.
 // The audio worklet (src/speech/pcm-worklet.js and auto-gain.js, which only it imports) runs in a worklet
@@ -29,6 +31,18 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const DEFAULT_DIR = 'dist/e2e-coverage';
 const MAX_RANGES = 10;
+
+// The floors of docs/testing.md. The catalogs are data; the debug tools and the demo have no target; the
+// three files of speech/ need a browser.
+const LOGIC = /^src\/(session|speech|storage|translation|usage)\/(?!(audio|recorder|pcm-worklet)\.js$)/;
+const SCREEN = /^src\/(ui\/(?!locales\/)|app\.js$)/;
+const ALL = /^src\/(?!ui\/locales\/|debug\/)/;
+export const FLOORS = [
+  { name: 'Logic by unit tests, lines', by: 'unitLines', files: LOGIC, percent: 95 },
+  { name: 'Logic by unit tests, branches', by: 'unitBranches', files: LOGIC, percent: 90 },
+  { name: 'The screen by screen tests, lines', by: 'screen', files: SCREEN, percent: 90 },
+  { name: 'All of src/ by any test, lines', by: 'any', files: ALL, percent: 97 },
+];
 
 // What ran at each character of a script of `length` characters, from one V8 coverage entry's
 // `functions`: -1 no range covers it, 0 the innermost range has count 0, 1 it ran. V8's ranges nest, so
@@ -52,8 +66,9 @@ export function mergeStates(into, states) {
 const NO_CODE = /^[)\]};,]*$/;
 
 // One entry per line of `source`: null for a line without code, true when every non-blank character on
-// it ran (state 1), false otherwise. A source no page loaded has states all -1: every code line false.
-export function lineCoverage(source, states) {
+// it ran (state 1), false otherwise. With `partly`, one character that ran is enough: the line was reached.
+// A source no page loaded has states all -1: every code line false.
+export function lineCoverage(source, states, partly = false) {
   const lines = [];
   let inComment = false;
   let start = 0;
@@ -69,11 +84,9 @@ export function lineCoverage(source, states) {
     } else if (trimmed.startsWith('//') || NO_CODE.test(trimmed)) {
       lines.push(null);
     } else {
-      let ran = true;
-      for (let i = start; i < end && ran; i++) {
-        if (!/\s/.test(source[i]) && states[i] !== 1) ran = false;
-      }
-      lines.push(ran);
+      const code = [];
+      for (let i = start; i < end; i++) if (!/\s/.test(source[i])) code.push(states[i] === 1);
+      lines.push(partly ? code.includes(true) : !code.includes(false));
     }
     start = end + 1;
   }
@@ -154,8 +167,8 @@ function sourceFiles() {
     .sort();
 }
 
-// Reads every raw file in `dir` and returns the figures of every file under src/.
-export function collect(dir) {
+// Reads every raw file in `dir`: what ran of every file under src/, as { file, text, states }.
+function readRuns(dir) {
   const states = new Map();
   const sources = new Map();
   const source = (path) => {
@@ -177,14 +190,70 @@ export function collect(dir) {
       states.set(path, states.has(path) ? mergeStates(states.get(path), page) : page);
     }
   }
-  return sourceFiles().map((path) => {
-    const text = source(path);
-    return fileFigures(path, lineCoverage(text, states.get(path) ?? new Int8Array(text.length).fill(-1)));
+  return sourceFiles().map((file) => {
+    const text = source(file);
+    return { file, text, states: states.get(file) ?? new Int8Array(text.length).fill(-1) };
+  });
+}
+
+// The unit tests' coverage, from an lcov report: file -> { lines, linesHit, branches, branchesHit, ran },
+// where `ran` holds the numbers of the lines that ran.
+export function parseLcov(report) {
+  const files = new Map();
+  let cur = null;
+  for (const line of report.split('\n')) {
+    const [, key, value] = line.match(/^(\w+):(.*)$/) ?? [];
+    if (key === 'SF') {
+      cur = { lines: 0, linesHit: 0, branches: 0, branchesHit: 0, ran: new Set() };
+      files.set(value.replaceAll('\\', '/'), cur);
+    } else if (key === 'LF') cur.lines = Number(value);
+    else if (key === 'LH') cur.linesHit = Number(value);
+    else if (key === 'BRF') cur.branches = Number(value);
+    else if (key === 'BRH') cur.branchesHit = Number(value);
+    else if (key === 'DA') {
+      const [n, count] = value.split(',').map(Number);
+      if (count > 0) cur.ran.add(n);
+    }
+  }
+  return files;
+}
+
+// One { name, floor, percent, ok } per floor. runs: readRuns(); unit: parseLcov(). With `any`, a line is
+// reached when a unit test ran it or any of its code ran in a screen test. A logic file no unit test
+// loads is not in the report, so it counts as not covered at all.
+export function checkFloors(runs, unit) {
+  const figures = {
+    unitLines: ({ file, text }) => {
+      const u = unit.get(file);
+      return u ? [u.linesHit, u.lines] : [0, text.split('\n').length];
+    },
+    unitBranches: ({ file }) => [unit.get(file)?.branchesHit ?? 0, unit.get(file)?.branches ?? 1],
+    screen: ({ file, text, states }) => {
+      const f = fileFigures(file, lineCoverage(text, states));
+      return [f.covered, f.lines];
+    },
+    any: ({ file, text, states }) => {
+      const ran = unit.get(file)?.ran;
+      const lines = lineCoverage(text, states, true).map((l, i) => (l === false ? !!ran?.has(i + 1) : l));
+      const f = fileFigures(file, lines);
+      return [f.covered, f.lines];
+    },
+  };
+  return FLOORS.map(({ name, by, files, percent: floor }) => {
+    let covered = 0;
+    let count = 0;
+    for (const run of runs.filter((x) => files.test(x.file))) {
+      const [hit, of] = figures[by](run);
+      covered += hit;
+      count += of;
+    }
+    const reached = count ? (covered / count) * 100 : 0;
+    return { name, floor, percent: reached, ok: reached >= floor };
   });
 }
 
 function parse(argv) {
-  const options = { run: false, dir: null, min: null, json: null, testArgs: [] };
+  const options = { run: false, dir: null, check: null, json: null, testArgs: [] };
   const dash = argv.indexOf('--');
   if (dash >= 0) {
     options.testArgs = argv.slice(dash + 1);
@@ -193,15 +262,14 @@ function parse(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--run') options.run = true;
-    else if (a === '--min') options.min = Number(argv[++i]);
+    else if (a === '--check') options.check = argv[++i];
     else if (a === '--json') options.json = argv[++i];
     else if (!a.startsWith('--') && options.dir === null) options.dir = a;
     else throw new Error(`unknown argument: ${a}`);
   }
-  if (options.min !== null && !Number.isFinite(options.min)) throw new Error('--min takes a percentage');
   if (!options.dir) {
     if (!options.run)
-      throw new Error('usage: node scripts/e2e-coverage.mjs <directory> [--min <percent>] [--json <file>]');
+      throw new Error('usage: node scripts/e2e-coverage.mjs <directory> [--check <lcov file>] [--json <file>]');
     options.dir = DEFAULT_DIR;
   }
   return options;
@@ -221,17 +289,18 @@ export function main(argv, log = console) {
     });
     testStatus = tests.status ?? 1;
   }
-  const files = collect(dir);
+  const runs = readRuns(dir);
+  const files = runs.map(({ file, text, states }) => fileFigures(file, lineCoverage(text, states)));
   const sum = total(files);
   log.log(`Browser test coverage (${relative(ROOT, dir) || dir}):`);
   log.log(formatTable(files, sum));
   if (options.json) writeFileSync(resolve(options.json), `${JSON.stringify({ total: sum, files }, null, 2)}\n`);
   if (testStatus) return testStatus;
-  if (options.min !== null && sum.percent < options.min) {
-    log.error(`Line coverage ${sum.percent.toFixed(2)}% is below the minimum of ${options.min}%.`);
-    return 1;
-  }
-  return 0;
+  if (!options.check) return 0;
+  const results = checkFloors(runs, parseLcov(readFileSync(resolve(options.check), 'utf8')));
+  for (const { name, floor, percent, ok } of results)
+    log[ok ? 'log' : 'error'](`${name}: ${percent.toFixed(2)}%, ${ok ? 'at least' : 'BELOW'} ${floor}%`);
+  return results.every((x) => x.ok) ? 0 : 1;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
