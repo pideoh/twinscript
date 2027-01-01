@@ -12,6 +12,7 @@
 // cancelled or failed rebuild leaves the session as it was; what its requests used is counted all
 // the same. While it runs, the session's transcript cannot be edited and it cannot be listened to.
 
+import { correctedCount } from '../session/corrections.js';
 import { GeminiDiarizer } from '../session/diarizer.js';
 import { GeminiPunctuator } from '../session/punctuate.js';
 import {
@@ -127,6 +128,11 @@ export function createRebuildPanel({
       el.dataset.i18n = sess.imported ? `${key}Imported` : key;
       el.textContent = t(el.dataset.i18n);
     }
+    const corrected = correctedCount(sess);
+    els.rebuildCorrections.hidden = !corrected;
+    els.rebuildCorrections.textContent = corrected
+      ? t(sess.rebuilt ? 'rebuild.correctionsLost' : 'rebuild.corrections', { count: corrected })
+      : '';
     // Without a second language the lines are not translated, and that costs nothing.
     for (const [el, key] of [
       [els.rebuildTranslations, 'rebuild.translations'],

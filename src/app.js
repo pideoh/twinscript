@@ -32,6 +32,7 @@ import { applyTranslations, getLocale, t } from './ui/i18n.js';
 import { octicon } from './ui/icons.js';
 import { createImportPanel } from './ui/import-panel.js';
 import { LANGS, sessionLangs } from './ui/langs.js';
+import { createLineEditor } from './ui/line-editor.js';
 import { createListenChoices } from './ui/listen-choices.js';
 import { createPlayer } from './ui/player.js';
 import { createQuestionsPanel } from './ui/questions-panel.js';
@@ -259,6 +260,7 @@ const view = createTranscriptView({
   showSpeaker: (seg) => speakerPanel.showSpeaker(seg),
   openSpeakerEditor: (seg) => speakerPanel.openEditor(seg),
   playLine: (index) => player.playLine(index), // the player is made below
+  openLineEditor: (seg) => lineEditor.open(seg), // made below
   onShown: () => player.refresh(),
 });
 const player = createPlayer({
@@ -358,6 +360,7 @@ const summaryPanel = createSummaryPanel({
   renderSpeakerTools: () => {
     speakerPanel.renderTools();
     rebuildPanel.renderTools();
+    lineEditor.renderTools();
   },
   mock: MOCK,
 });
@@ -388,10 +391,12 @@ const speakerPanel = createSpeakerPanel({
   isRebuilding: (sess) => rebuildPanel.isRebuilding(sess), // the rebuild panel is made below
 });
 
-// ---------- rebuilding a transcript ----------
+// ---------- changing a finished transcript ----------
 // The transcript made again from the recording, and the one made while listening put back
-// (src/ui/rebuild-panel.js; the rules are in src/session/rebuild.js).
-const rebuildPanel = createRebuildPanel({
+// (src/ui/rebuild-panel.js; the rules are in src/session/rebuild.js), and a line corrected by hand
+// (src/ui/line-editor.js; the rules are in src/session/corrections.js).
+// What these and the import share.
+const shared = {
   els,
   t,
   store,
@@ -404,43 +409,36 @@ const rebuildPanel = createRebuildPanel({
   getRun: () => run,
   getApiKey: settingsDialog.apiKey,
   openSettings: settingsDialog.open,
-  flushSaves: saver.flushSaves,
   markDirty: saver.markDirty,
   isDeleted: (sess) => saver.isForgotten(sess),
   recordUsage: (sess, usage) => usageLog.recordUsage(sess, usage), // the usage log is made below
+  demo: MOCK,
+};
+const renderMadeFrom = () => {
+  summaryPanel.render();
+  questionsPanel.render(); // made below
+};
+const rebuildPanel = createRebuildPanel({
+  ...shared,
+  flushSaves: saver.flushSaves,
   isLabeling: speakerPanel.isLabeling,
   showTranscript: view.showAll,
   showLineError: view.showError,
-  renderSummary: () => {
-    summaryPanel.render();
-    questionsPanel.render(); // made below
-  },
-  demo: MOCK,
+  renderSummary: renderMadeFrom,
 });
+const { isRebuilding } = rebuildPanel;
+const lineEditor = createLineEditor({ ...shared, view, isRebuilding, onCorrected: renderMadeFrom });
 
 // ---------- importing an audio file ----------
 // A new session made from an audio file (src/ui/import-panel.js; the rules are in src/session/import-audio.js).
 const importPanel = createImportPanel({
-  els,
-  t,
-  store,
-  storage: browserStorage,
-  settings,
-  toast,
-  errorText,
-  uid,
+  ...shared,
   langLabel,
-  getRun: () => run,
-  getCurrent: () => current,
-  getApiKey: settingsDialog.apiKey,
-  openSettings: settingsDialog.open,
-  recordUsage: (sess, usage) => usageLog.recordUsage(sess, usage), // the usage log is made below
   onImported: (sess) => {
     sessions.unshift(sess);
     return run ? sidebar.render() : showSession(sess);
   },
   showLineError: view.showError,
-  demo: MOCK,
 });
 
 // ---------- questions ----------

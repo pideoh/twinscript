@@ -1,6 +1,6 @@
 ---
 title: After a meeting
-description: Sessions and downloads, playing a recording, summaries, questions about a meeting, speaker labels, rebuilding a transcript, and making a session from an audio file.
+description: Sessions and downloads, playing a recording, summaries, questions about a meeting, speaker labels, correcting a line, rebuilding a transcript, and making a session from an audio file.
 ---
 
 # After a meeting
@@ -94,6 +94,20 @@ they first speak. Only sessions with a recording can be labeled.
 - Labeling again replaces the labels, names and corrections, after asking. Lines given to a speaker you added keep
   that speaker.
 
+## Correcting a line
+
+When a name, a term or a number was misheard, correct the text of its line after you stop listening: point at the
+line and press the pencil at the end of its text, change it, and press Enter or "Save and translate again".
+
+- The line is translated again. Until the new translation arrives it has none, and if the translation fails it shows
+  the error; save the line again to ask again. In a session without translation the text is only saved.
+- A corrected line is marked "corrected". The text that was recognized is kept with it: open the line again and
+  choose "Use the recognized text" to go back.
+- Summaries, answers and downloads made from then on use the corrected text; downloads do not carry the mark.
+  Summaries and answers made earlier stay as they are and are marked as made before the transcript changed.
+- Rebuilding the transcript does not carry corrections over (see below).
+- Lines cannot be corrected while listening, and a translation cannot be corrected on its own.
+
 ## Rebuilding the transcript from the recording
 
 The transcript made while listening is made fast, and keeps what the live model misheard or missed. After a session
@@ -120,6 +134,9 @@ lines with their times and their speakers, each translated again into the sessio
   failed shows its error, as while listening.
 - Speaker names you gave are kept for a speaker who can be matched with certainty to one of the earlier lines'
   speakers; otherwise the default name is shown. Speakers you added are not carried over; the confirmation says so.
+- Lines you corrected are not carried over; the confirmation says how many there are. Corrections to the original
+  transcript are kept with it and come back when you restore it. Those made to a rebuilt transcript are lost when it
+  is rebuilt again or the original is restored.
 - The transcript made while listening (or, for an imported audio file, the one made on import) is kept, with its
   translations and speakers. "Restore the original transcript" puts it back and drops the rebuilt one. Rebuilding a
   rebuilt transcript keeps the original one and replaces only the rebuilt one.

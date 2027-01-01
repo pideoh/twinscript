@@ -70,7 +70,7 @@ export default {
   'summary.stale': '古い要約',
   'summary.staleHelp': 'この要約の作成後に発言が追加されました',
   'summary.staleSpeakersHelp': 'この要約の作成後に話者が識別されました',
-  'summary.staleTranscriptHelp': 'この要約の作成後に文字起こしが置き換えられました',
+  'summary.staleTranscriptHelp': 'この要約の作成後に文字起こしが変わりました',
   'summary.truncated': '長い文字起こしのため、この要約は一部のみを対象にしています。',
   'summary.cutShort': '回答の長さの上限に達したため、この要約は途中で終わっています。',
   'summary.overview': '概要',
@@ -211,6 +211,8 @@ export default {
     '聞き取り時の文字起こしは保存されたままで、元に戻せます。前に作り直した文字起こしは置き換えられます。',
   'rebuild.replaceImported':
     '読み込んだときの文字起こしは保存されたままで、元に戻せます。前に作り直した文字起こしは置き換えられます。',
+  'rebuild.corrections': '修正した {count} 行は引き継がれません。元の文字起こしに戻すと、修正も戻ります。',
+  'rebuild.correctionsLost': '修正した {count} 行は引き継がれず、修正は失われます。',
   'rebuild.stale': 'これまでに作った要約と回答には、前の文字起こしから作ったことが示されます。',
   'rebuild.cost':
     '文字起こしモデルで録音をもう一度処理する料金と、すべての行の翻訳の料金がかかります。録音の一部について答えが途中までしか返らなかったときは、残りを送り直すため、その分の料金も加わります。',
@@ -229,6 +231,16 @@ export default {
   'rebuild.restoreConfirm': '元の文字起こしに戻しますか？作り直した文字起こしとその翻訳、話者は破棄されます。',
   'rebuild.restoreMissing': '元の文字起こしが見つかりませんでした。',
   'rebuild.restored': '元の文字起こしに戻しました。',
+
+  // 文字起こしの行の修正
+  'line.edit': 'この行を修正',
+  'line.text': '行の文',
+  'line.recognized': '認識された文: {text}',
+  'line.save': '保存',
+  'line.saveTranslate': '保存して訳し直す',
+  'line.cancel': 'キャンセル',
+  'line.useRecognized': '認識された文に戻す',
+  'line.corrected': '修正済み',
   'template.quick.name': 'クイック要約',
   'template.quick.description': '概要、主なポイント、決定事項、アクションアイテム',
   'template.executive.name': 'エグゼクティブサマリー',

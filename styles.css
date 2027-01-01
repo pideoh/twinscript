@@ -1411,6 +1411,77 @@ textarea.ask-input {
 .tgt-text {
   min-width: 0;
 }
+/* Correcting a line of a stopped session: a pencil at the end of the source text, shown when the line
+   is pointed at or the pencil is focused (its space is kept, so nothing moves), and the editor that
+   opens in the place of the text. The pencil is placed over the cell of the source text. */
+.src-text {
+  flex: 1;
+  min-width: 0;
+}
+.corrected-mark {
+  color: var(--fgColor-muted);
+  font-size: var(--text-caption-size);
+  font-weight: var(--base-text-weight-normal);
+  white-space: nowrap;
+  user-select: none; /* not copied with the text */
+}
+.seg.correctable {
+  position: relative;
+}
+.seg.correctable:not(.editing) .src {
+  padding-right: calc(var(--control-medium-size) + var(--base-size-4));
+}
+.edit-line {
+  position: absolute;
+  top: calc(-1 * var(--base-size-4));
+  right: 0;
+  grid-row: 2 / 3;
+  grid-column: 1 / -1;
+  opacity: 0;
+}
+.seg:hover .edit-line,
+.edit-line:focus-visible {
+  opacity: 1;
+}
+.seg.editing .edit-line {
+  display: none;
+}
+@media (hover: none) {
+  .edit-line {
+    opacity: 1;
+  }
+}
+@media (min-width: 820px) {
+  .edit-line {
+    grid-row: 1 / 2;
+    grid-column: 2 / 3;
+  }
+  .has-speakers .edit-line {
+    grid-column: 3 / 4;
+  }
+}
+.line-editor {
+  display: grid;
+  flex: 1;
+  gap: var(--base-size-8);
+  min-width: 0;
+  font-weight: var(--base-text-weight-normal);
+  white-space: normal;
+}
+.line-editor .text-input {
+  width: 100%;
+  font-size: inherit;
+}
+.line-heard {
+  margin: 0;
+  color: var(--fgColor-muted);
+  font-size: var(--text-body-size-small);
+}
+.line-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--base-size-8);
+}
 /* Speaker labels: the name of who said a line, before its source text, as quiet as the language codes
    and in a column of fixed width so the text stays aligned. Only in the transcript of a labelled
    session; a line without a speaker keeps the space (its button shows an icon on hover or focus). */

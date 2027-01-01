@@ -8,7 +8,9 @@
 // keeps it (unless it is kept already: rebuilding a rebuilt transcript replaces only the rebuilt
 // one) and marks the session `rebuilt: { madeAt, model }`. Restoring puts it back with its
 // translations and speakers and drops the rebuilt one. Both set `transcriptChangedAt`: summaries and
-// answers made before it were made from another transcript than the one shown.
+// answers made before it were made from another transcript than the one shown. Correcting a line by
+// hand sets it too (src/ui/line-editor.js). Corrections are not carried over to a rebuilt transcript;
+// those made to the kept one come back with it.
 
 import { hasLabels } from './speaker-labels.js';
 import { MIN_CLIP_SHARE, MIN_OVERLAP_WORDS, recordingTimeline, segmentSpans } from './speakers.js';

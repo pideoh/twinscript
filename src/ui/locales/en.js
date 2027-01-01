@@ -71,7 +71,7 @@ export default {
   'summary.stale': 'Outdated',
   'summary.staleHelp': 'Speech was added after this summary was generated',
   'summary.staleSpeakersHelp': 'The speakers were labeled after this summary was generated',
-  'summary.staleTranscriptHelp': 'The transcript was replaced after this summary was generated',
+  'summary.staleTranscriptHelp': 'The transcript was changed after this summary was generated',
   'summary.truncated': 'This summary covers only part of a long transcript.',
   'summary.cutShort': 'This summary was cut short: it reached the length limit of an answer.',
   'summary.overview': 'Overview',
@@ -219,6 +219,9 @@ export default {
     'The transcript made while listening stays kept and can be restored; the transcript rebuilt earlier is replaced.',
   'rebuild.replaceImported':
     'The transcript the session was imported with stays kept and can be restored; the transcript rebuilt earlier is replaced.',
+  'rebuild.corrections':
+    'Lines you corrected ({count}) are not carried over. They come back when the original transcript is restored.',
+  'rebuild.correctionsLost': 'Lines you corrected ({count}) are not carried over, and the corrections are lost.',
   'rebuild.stale': 'Summaries and answers made earlier are marked as made from an earlier transcript.',
   'rebuild.cost':
     'It costs one more pass over the recording with the transcription model, and the translation of every line. Where the model answers only part of a stretch of the recording, the rest is sent again, at extra cost.',
@@ -239,6 +242,16 @@ export default {
     'Restore the original transcript? The rebuilt transcript, its translations and its speakers are dropped.',
   'rebuild.restoreMissing': 'The original transcript was not found.',
   'rebuild.restored': 'The original transcript was restored.',
+
+  // Correcting a line of the transcript
+  'line.edit': 'Correct this line',
+  'line.text': 'Text of the line',
+  'line.recognized': 'Recognized: {text}',
+  'line.save': 'Save',
+  'line.saveTranslate': 'Save and translate again',
+  'line.cancel': 'Cancel',
+  'line.useRecognized': 'Use the recognized text',
+  'line.corrected': 'corrected',
   'template.quick.name': 'Quick summary',
   'template.quick.description': 'Overview, key points, decisions and action items',
   'template.executive.name': 'Executive summary',

@@ -5,17 +5,20 @@
 // marked by its index in the session (showLine), for a time cited in an answer to a question.
 // While a recording plays (src/ui/player.js), the line being spoken is marked (markSpoken) and kept
 // in view until the reader scrolls the transcript themselves (followBroken); a line that can be
-// played has its time as a button (showPlayable), which calls playLine.
+// played has its time as a button (showPlayable), which calls playLine. A line of a stopped session has
+// a pencil that opens its editor (showCorrectable), and a corrected one says so after its text.
 //
-// The DOM of a segment is attached to the segment object itself (`el`, `timeEl`, `speakerEl`, `srcEl`,
-// `tgtEl`, and `lines`, a Map of target code to line while it has one line per target language):
+// The DOM of a segment is attached to the segment object itself (`el`, `timeEl`, `speakerEl`, `srcEl`
+// with the text it shows as `shownSrc`, `tgtEl`, and `lines`, a Map of target code to line while it has one line per target language):
 // other parts reach a line's speaker control as `seg.speakerEl`. With a third language, or two and
 // a sentence in neither, a segment shows one line per target language (`seg.tgts`); otherwise a
 // single translation. The rules for which code leads a line are the pure functions exported below.
 
+import { isCorrected } from '../session/corrections.js';
 import { formatElapsed } from '../session/exporter.js';
 import { hasLabels } from '../session/speaker-labels.js';
 import { languageByScript, sourceByScript } from '../translation/script-hint.js';
+import { octicon } from './icons.js';
 import { LANGS, langTag as tagAmong } from './langs.js';
 
 const byCode = (code) => LANGS.find((l) => l.code === code);
@@ -95,7 +98,7 @@ export function scrollToShow({ top, bottom }, height) {
 // the name of a caption-zone setting for the languages selected; langLabel(code): a language's name
 // in the UI language; showSpeaker(seg): fills a line's speaker control; openSpeakerEditor(seg):
 // what clicking it does; t: i18n; playLine(index): plays the recording from the session's line
-// `index`; onShown(): the lines of a session were put on the page.
+// `index`; openLineEditor(seg): what a line's pencil does; onShown(): the lines of a session were put on the page.
 export function createTranscriptView({
   els,
   t,
@@ -107,6 +110,7 @@ export function createTranscriptView({
   showSpeaker,
   openSpeakerEditor,
   playLine,
+  openLineEditor,
   onShown,
 }) {
   function nearBottom() {
@@ -133,21 +137,14 @@ export function createTranscriptView({
     speakerEl.onclick = () => openSpeakerEditor(seg);
     const srcEl = document.createElement('div');
     srcEl.className = 'src';
-    srcEl.textContent = seg.src;
     const tgtEl = document.createElement('div');
     tgtEl.className = `tgt${isLive ? ' pending' : ''}`;
     el.append(timeEl, speakerEl, srcEl, tgtEl);
     els.empty.hidden = true;
-    Object.assign(seg, { el, timeEl, speakerEl, srcEl, tgtEl });
+    Object.assign(seg, { el, timeEl, speakerEl, srcEl, tgtEl, editEl: null });
     showSpeaker(seg);
-    if (seg.tgts) {
-      showTargets(seg);
-      for (const { lang, text } of seg.tgts) if (text) setLine(seg, lang, text);
-    } else {
-      tgtEl.textContent = seg.tgt;
-      tgtEl.dataset.lang = seg.tgt ? singleTag(seg, seg.tgt) : '';
-    }
-    tagSource(seg); // also for a segment loaded from storage, which does not go through setText
+    showSource(seg);
+    showTranslation(seg); // also tags a segment loaded from storage, which does not go through setText
     if (getRun()) {
       els.nowList.append(el);
       trimCaptions();
@@ -155,6 +152,55 @@ export function createTranscriptView({
       els.log.insertBefore(el, els.anchor);
     }
     return seg;
+  }
+
+  // A line's source text. With a mark the text goes into an element of its own, so that the mark follows
+  // its last word; other lines are plain text, which setText replaces while listening.
+  function showSource(seg) {
+    setEditing(seg, false);
+    seg.shownSrc = seg.src;
+    if (!isCorrected(seg)) {
+      seg.srcEl.textContent = seg.src;
+      return;
+    }
+    const body = document.createElement('span');
+    body.className = 'src-text';
+    const mark = document.createElement('span');
+    mark.className = 'corrected-mark';
+    mark.dataset.i18n = 'line.corrected';
+    mark.textContent = t('line.corrected');
+    body.append(seg.src, ' ', mark);
+    seg.srcEl.replaceChildren(body);
+  }
+  function setEditing(seg, on) {
+    seg.editing = on;
+    seg.el.classList.toggle('editing', on);
+  }
+  // The pencil of a line. It is beside the source text, not in it, so that selecting the text of a line
+  // selects nothing else; the stylesheet puts it at the end of the text.
+  function pencil(seg) {
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'icon-btn edit-line';
+    edit.dataset.i18nTitle = 'line.edit';
+    edit.dataset.i18nAriaLabel = 'line.edit';
+    edit.title = t('line.edit');
+    edit.setAttribute('aria-label', t('line.edit'));
+    edit.append(octicon('pencil'));
+    edit.onclick = () => openLineEditor(seg);
+    return edit;
+  }
+  // A line's translation as the segment has it: one line, or one per target language.
+  function showTranslation(seg) {
+    if (seg.tgts) {
+      showTargets(seg);
+      for (const { lang, text } of seg.tgts) if (text) setLine(seg, lang, text);
+    } else {
+      seg.lines = null;
+      seg.tgtEl.textContent = seg.tgt;
+      seg.tgtEl.dataset.lang = seg.tgt ? singleTag(seg, seg.tgt) : '';
+    }
+    tagSource(seg);
   }
 
   // Moves the oldest sentences out of the caption zone into the transcript.
@@ -169,6 +215,7 @@ export function createTranscriptView({
     const wasNear = nearBottom();
     const node = part === 'src' ? seg.srcEl : seg.tgtEl;
     node.textContent = text;
+    if (part === 'src') seg.shownSrc = text;
     if (part === 'tgt') {
       node.className = `tgt${cls ? ` ${cls}` : ''}`;
       node.dataset.lang = cls === 'error' ? '' : singleTag(seg, text);
@@ -202,7 +249,7 @@ export function createTranscriptView({
   // The code for a segment's single translation (singleLineLang), or '' when nothing tells.
   function singleTag(seg, text) {
     const current = getCurrent();
-    const code = singleLineLang(text, seg.srcEl.textContent, [
+    const code = singleLineLang(text, seg.shownSrc, [
       current?.langA ?? settings.langA,
       current?.langB ?? settings.langB,
     ]);
@@ -213,7 +260,7 @@ export function createTranscriptView({
     const current = getCurrent();
     const code = sourceLineLang({
       lang: seg.lang,
-      text: seg.srcEl.textContent,
+      text: seg.shownSrc,
       translation: seg.tgtEl.textContent,
       selected: [current?.langA ?? settings.langA, current?.langB ?? settings.langB, current?.langC ?? ''],
       multi: !!seg.lines,
@@ -322,6 +369,18 @@ export function createTranscriptView({
     }
   }
 
+  // Whether the lines of the session on screen have a pencil. A line being edited keeps its editor.
+  function showCorrectable(on) {
+    for (const seg of getCurrent()?.segments ?? []) {
+      const can = on && !!seg.src;
+      if (!seg.srcEl || seg.editing || !!seg.editEl === can) continue;
+      seg.editEl?.remove();
+      seg.editEl = can ? pencil(seg) : null;
+      if (can) seg.srcEl.after(seg.editEl);
+      seg.el.classList.toggle('correctable', can);
+    }
+  }
+
   // Brings the line of the session's segment `index` into view and marks it for a moment (`.marked`,
   // faded out by the stylesheet unless the reader prefers reduced motion); it takes the focus, so a
   // screen reader reads it. False when there is no such line on the page.
@@ -374,6 +433,22 @@ export function createTranscriptView({
       code === undefined ? seg.tgtEl.textContent : seg.lines.get(code)?.lastChild.textContent,
     showLine,
     showPlayable,
+    showCorrectable,
+    // Puts `editor` in the place of a line's source text.
+    editLine: (seg, editor) => {
+      setEditing(seg, true);
+      seg.srcEl.replaceChildren(editor);
+    },
+    // Shows a line's source text as the segment has it now, its editor closed; focus: on its pencil.
+    refreshLine: (seg, { focus = false } = {}) => {
+      showSource(seg);
+      tagSource(seg);
+      if (focus) seg.editEl?.focus();
+    },
+    refreshTranslation: (seg) => {
+      seg.tgtEl.className = 'tgt';
+      showTranslation(seg);
+    },
     markSpoken,
     setText,
     setTargets,
