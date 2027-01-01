@@ -168,7 +168,6 @@ There are no sections other than these seven: add none of your own, whatever the
   ),
 ];
 
-export const isPreset = (id) => typeof id === 'string' && id.startsWith('preset:');
 export const presetById = (id) => PRESETS.find((p) => p.id === id) ?? null;
 
 // Custom template ids: letters, digits, "-" and "_" (a UUID fits), never the presets' prefix.

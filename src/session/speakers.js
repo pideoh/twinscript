@@ -650,15 +650,11 @@ export function overlapEvidence(previous, placed, fromMs, toMs) {
 }
 
 /**
- * The cross-check on the overlap [fromMs, toMs): for each label of this part with enough words there,
- * the speaker most of the earlier words at the same times belong to. It disagrees when that is a
+ * The cross-check on the overlap (evidence: overlapEvidence): for each label of this part with enough
+ * words there, the speaker most of the earlier words at the same times belong to. It disagrees when that is a
  * known speaker other than the one the label was mapped to. Returns { compared, agreed } where
  * agreed is null when nothing could be compared.
  */
-export function checkOverlap(previous, placed, fromMs, toMs, mapping) {
-  return checkEvidence(overlapEvidence(previous, placed, fromMs, toMs), mapping);
-}
-
 function checkEvidence(evidence, mapping) {
   let compared = 0;
   let agreed = null;
