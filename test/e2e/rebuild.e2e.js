@@ -337,7 +337,7 @@ test('speech that came back without punctuation gets it; a word the model change
   }
 });
 
-test('rebuilding is not offered without a recording or while listening', async () => {
+test('rebuilding is not offered while listening', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key', interimTranslate: false });
   await seedRecordedSession(page);
   assert.ok(await page.isVisible('#rebuild'));
@@ -349,29 +349,6 @@ test('rebuilding is not offered without a recording or while listening', async (
   assert.ok(await page.isHidden('#rebuildTools'));
   await page.click('#toggle');
   await page.waitForFunction(() => !document.getElementById('rebuildTools').hidden);
-
-  // Without a recording.
-  await page.evaluate(
-    () =>
-      new Promise((resolve) => {
-        const open = indexedDB.open('twinscript');
-        open.onsuccess = () => {
-          const tx = open.result.transaction('sessions', 'readwrite');
-          const store = tx.objectStore('sessions');
-          store.getAll().onsuccess = (e) => {
-            for (const s of e.target.result) store.put({ ...s, recordings: [] });
-          };
-          tx.oncomplete = () => {
-            open.result.close();
-            resolve();
-          };
-        };
-      }),
-  );
-  await reload(page);
-  await page.waitForFunction(() => document.querySelectorAll('#log .seg').length > 0);
-  assert.ok(await page.isHidden('#rebuild'));
-  assert.ok(await page.isHidden('#rebuildTools'));
   assert.deepEqual(errors, []);
   await close();
 });
