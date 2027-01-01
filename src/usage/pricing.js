@@ -8,6 +8,8 @@
 //   inputPerMinute, outputPerMinute  USD per minute of audio, for the live transcription model, whose usage
 //                                    is counted as listening time. Google derives them from 25 audio tokens
 //                                    per second in and 175 text tokens per minute out, and rounds them.
+//                                    Where the recognized text was counted (src/usage/usage.js), the
+//                                    output is priced by it, in minutes of 175 tokens.
 
 // BEGIN PRICES
 export const PRICES = {
@@ -41,6 +43,7 @@ export const COST_KINDS = ['transcription', 'translation', 'summary', 'diarizati
 
 const TOKENS_PER_PRICE_UNIT = 1_000_000;
 const MS_PER_MINUTE = 60_000;
+const TEXT_TOKENS_PER_MINUTE = 175;
 
 /** True for a usable price: a finite number, zero or more. */
 export function isValidPrice(value) {
@@ -82,9 +85,10 @@ function addToPart(part, model, usd) {
   }
 }
 
-function listeningCost(prices, ms) {
+function listeningCost(prices, { listeningMs, textMs = 0, textTokens = 0 }) {
   if (!prices || !isValidPrice(prices.inputPerMinute) || !isValidPrice(prices.outputPerMinute)) return null;
-  return (ms / MS_PER_MINUTE) * (prices.inputPerMinute + prices.outputPerMinute);
+  const outputMinutes = (listeningMs - textMs) / MS_PER_MINUTE + textTokens / TEXT_TOKENS_PER_MINUTE;
+  return (listeningMs / MS_PER_MINUTE) * prices.inputPerMinute + outputMinutes * prices.outputPerMinute;
 }
 
 function tokenCost(prices, inputTokens, outputTokens) {
@@ -110,7 +114,7 @@ export function costOf(usage, prices = PRICES) {
     for (const [model, entry] of Object.entries(usage?.[kind] ?? {})) {
       const usd =
         kind === 'transcription'
-          ? listeningCost(table[model], entry.listeningMs ?? 0)
+          ? listeningCost(table[model], { listeningMs: 0, ...entry })
           : tokenCost(table[model], entry.inputTokens ?? 0, entry.outputTokens ?? 0);
       addToPart(part, model, usd);
       const sofar = result.total.byModel[model];

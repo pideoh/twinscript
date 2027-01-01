@@ -127,3 +127,15 @@ test('questions cost their tokens at the prices of the model that answered them'
     'unknown-model',
   ]);
 });
+
+test('the output of listening is priced by the text recognized, and by the minute where it was not counted', () => {
+  const hour = 60 * 60 * 1000;
+  const cost = (...args) => costOf(addListening(emptyUsage(), LIVE, hour, ...args)).transcription.usd;
+  const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual}, not ${expected}`);
+  near(cost(), 60 * (0.005 + 0.004)); // not counted: 175 tokens a minute
+  near(cost(60 * 175), 60 * (0.005 + 0.004)); // that much speech costs the same
+  near(cost(0), 60 * 0.005); // an hour of silence: only the audio sent
+  near(cost(60 * 350), 60 * (0.005 + 0.008));
+  const mixed = addListening(addListening(emptyUsage(), LIVE, hour), LIVE, hour, 0);
+  near(costOf(mixed).transcription.usd, 2 * 60 * 0.005 + 60 * 0.004);
+});

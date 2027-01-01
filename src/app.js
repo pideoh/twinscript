@@ -380,10 +380,8 @@ const speakerPanel = createSpeakerPanel({
 });
 
 // ---------- changing a finished transcript ----------
-// The transcript made again from the recording, with its speakers, and the one made while listening put back
-// (src/ui/rebuild-panel.js; the rules are in src/session/rebuild.js), and a line corrected by hand
-// (src/ui/line-editor.js; the rules are in src/session/corrections.js).
-// What these and the import share.
+// The transcript made again from the recording with its speakers, or put back (src/ui/rebuild-panel.js,
+// src/session/rebuild.js), a line corrected (src/ui/line-editor.js), and what these and the import share.
 const shared = {
   els,
   t,
@@ -560,8 +558,10 @@ async function start() {
     },
     onFinal: (text) => {
       if (DEBUG) console.log('[final]', text);
-      if (run === r) r.trace?.add('final', text);
-      if (run === r) r.tracker.final(applyReplacements(text, vocabulary.rules));
+      if (run !== r) return;
+      r.trace?.add('final', text);
+      usageLog.countText(r, text);
+      r.tracker.final(applyReplacements(text, vocabulary.rules));
     },
     onState: (state) => {
       if (run !== r) return;
