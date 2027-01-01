@@ -4,7 +4,7 @@
 // A usage record is plain JSON:
 //   {
 //     version: 1,
-//     transcription: { [model]: { listeningMs } },
+//     transcription: { [model]: { listeningMs, textMs?, textTokens? } },
 //     translation:   { [model]: { requests, inputTokens, outputTokens } },
 //     summary:       { [model]: { requests, inputTokens, outputTokens } },
 //     diarization:   { [model]: { requests, inputTokens, outputTokens } },  (a transcript made from a recording)
@@ -12,6 +12,9 @@
 //   }
 // A record written before `diarization` or `question` existed reads as having none of it; a new kind
 // keeps the version, since an older record is still read correctly.
+// The live transcription reports no tokens. textTokens is an estimate from the text it recognized
+// (src/usage/text-tokens.js) during textMs of the listening time; the rest of it, in records from before
+// the text was counted, has no such estimate. Both are left out while they are zero.
 // Output tokens include thinking tokens, which are billed as output.
 
 export const USAGE_VERSION = 1;
@@ -56,11 +59,17 @@ export function addTokens(usage, kind, model, usageMetadata) {
   return addUsage(usage, { [kind]: { [model]: { requests: 1, inputTokens, outputTokens } } });
 }
 
-/** Adds `ms` milliseconds of listening with the transcription `model`. Throws a RangeError for a bad duration. */
-export function addListening(usage, model, ms) {
+/**
+ * Adds `ms` milliseconds of listening with the transcription `model`. textTokens: the tokens estimated for
+ * the text recognized meanwhile, 0 for silence; left out when the text was not counted. Throws a
+ * RangeError for a bad duration.
+ */
+export function addListening(usage, model, ms, textTokens) {
   checkModel(model);
   if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) throw new RangeError('Listening time must be ms >= 0');
-  return addUsage(usage, { transcription: { [model]: { listeningMs: ms } } });
+  return addUsage(usage, {
+    transcription: { [model]: { listeningMs: ms, ...(textTokens !== undefined && { textMs: ms, textTokens }) } },
+  });
 }
 
 function addEntries(kind, a = {}, b = {}) {
@@ -72,6 +81,11 @@ function addEntries(kind, a = {}, b = {}) {
       if (model === '__proto__' || !entry || typeof entry !== 'object') continue;
       sum[model] ??= Object.fromEntries(fields.map((field) => [field, 0]));
       for (const field of fields) sum[model][field] += count(entry[field]);
+      if (kind !== 'transcription') continue;
+      for (const field of ['textMs', 'textTokens']) {
+        const total = count(sum[model][field]) + count(entry[field]);
+        if (total) sum[model][field] = total;
+      }
     }
   }
   return sum;
@@ -103,6 +117,7 @@ export function subtractUsage(a, b) {
       const have = left[kind][model];
       if (!have) continue;
       for (const field of Object.keys(entry)) {
+        if (!have[field]) continue;
         const taken = Math.min(have[field], entry[field]);
         have[field] -= taken;
         entry[field] -= taken;

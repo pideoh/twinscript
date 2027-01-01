@@ -13,6 +13,7 @@
 // Storage-like object with getItem / setItem) and the clock are passed in.
 
 import { mergePrices, PRICES } from './pricing.js';
+import { estimateTokens } from './text-tokens.js';
 import { addListening, addUsage, emptyUsage } from './usage.js';
 import {
   addToDaily,
@@ -168,7 +169,8 @@ export function createUsageLog({
   }
 
   // Listening time counts while the recognizer is connected (state 'listening'): r.listeningSince
-  // is when that began, or 0. The time up to now is recorded for r.session and counting goes on
+  // is when that began, or 0. r.textTokens is what the final results since the last record are
+  // estimated to have (countText), recorded with it. The time up to now is recorded for r.session and counting goes on
   // from now. Recording re-renders an open usage dialog, which accrues again: that nested call
   // returns at once, or it would record (and re-render) again without end.
   let accruing = false;
@@ -178,12 +180,19 @@ export function createUsageLog({
     const ms = time - r.listeningSince;
     r.listeningSince = time;
     accruing = true;
+    const tokens = r.textTokens ?? 0;
+    r.textTokens = 0;
     try {
-      recordUsage(r.session, addListening(emptyUsage(), LIVE_MODEL, ms));
+      recordUsage(r.session, addListening(emptyUsage(), LIVE_MODEL, ms, tokens));
     } finally {
       accruing = false;
     }
   }
 
-  return { currentPrices, readDailyTotals, recordUsage, accrueListening, deleteUsage, deleteAllUsage };
+  // Counts the text of a final result of the live transcription, as it came; interim ones are not billed.
+  function countText(r, text) {
+    r.textTokens = (r.textTokens ?? 0) + estimateTokens(text);
+  }
+
+  return { currentPrices, readDailyTotals, recordUsage, accrueListening, countText, deleteUsage, deleteAllUsage };
 }

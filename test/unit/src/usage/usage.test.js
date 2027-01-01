@@ -71,6 +71,20 @@ test('listening time adds up per transcription model', () => {
   }
 });
 
+test('the text recognized while listening is counted with the time it covers, silence included', () => {
+  let usage = addListening(emptyUsage(), LIVE, 5000); // from before text was counted
+  assert.ok(!('textMs' in usage.transcription[LIVE]));
+  usage = addListening(usage, LIVE, 5000, 12.5);
+  usage = addListening(usage, LIVE, 5000, 0);
+  assert.deepEqual(usage.transcription[LIVE], { listeningMs: 15_000, textMs: 10_000, textTokens: 12.5 });
+  const { left, rest } = subtractUsage(usage, addListening(emptyUsage(), LIVE, 5000, 12.5));
+  assert.deepEqual(left.transcription[LIVE], { listeningMs: 10_000, textMs: 5000, textTokens: 0 });
+  assert.deepEqual(rest.transcription[LIVE], { listeningMs: 0, textMs: 0, textTokens: 0 });
+  // What was never counted cannot be taken out, and does not turn the record into nonsense.
+  const old = subtractUsage(addListening(emptyUsage(), LIVE, 5000), addListening(emptyUsage(), LIVE, 5000, 3));
+  assert.deepEqual(old.left.transcription[LIVE], { listeningMs: 0 });
+});
+
 test('sessions add up to a total, including partial and stored records', () => {
   const a = addListening(addTokens(emptyUsage(), 'translation', LITE, { promptTokenCount: 10 }), LIVE, 1000);
   const b = addTokens(addListening(emptyUsage(), LIVE, 2000), 'translation', 'other-model', { promptTokenCount: 5 });

@@ -142,6 +142,27 @@ test('listening time is counted up to now and goes on from there, only while con
   assert.equal(saved.length, 2);
 });
 
+test('the final results are counted with the listening time they came in, once', () => {
+  let now = NOW;
+  const log = createUsageLog({
+    settings: { priceOverrides: {} },
+    storage: memoryStorage(),
+    isEmpty: () => true,
+    markDirty: () => {},
+    now: () => now,
+  });
+  const r = { session: blank(), listeningSince: NOW - 5000 };
+  const counted = () => r.session.usage.transcription[LIVE_MODEL];
+  log.countText(r, 'Good morning.');
+  log.countText(r, 'Shall we start?');
+  log.accrueListening(r);
+  const { textTokens } = counted();
+  assert.ok(textTokens > 4 && textTokens < 10, String(textTokens));
+  now += 5000;
+  log.accrueListening(r); // nothing said since
+  assert.deepEqual(counted(), { listeningMs: 10_000, textMs: 10_000, textTokens });
+});
+
 test('with the usage dialog open while listening, listening time is counted once', () => {
   const storage = memoryStorage();
   let recorded = 0;
