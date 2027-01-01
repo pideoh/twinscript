@@ -123,27 +123,10 @@ test('speakers can be renamed and corrected; transcripts exported and summaries 
 
 test('a session without a recording cannot be rebuilt, but speakers can be added by hand', async () => {
   const { page, errors, close } = await openApp('', { apiKey: 'test-key' });
-  await seedRecordedSession(page);
-  await page.evaluate(() => {
-    // The same session as if it had been recorded with recording turned off.
-    return new Promise((resolve) => {
-      const open = indexedDB.open('twinscript');
-      open.onsuccess = () => {
-        const tx = open.result.transaction('sessions', 'readwrite');
-        const store = tx.objectStore('sessions');
-        store.getAll().onsuccess = (e) => {
-          for (const s of e.target.result) store.put({ ...s, recordings: [] });
-        };
-        tx.oncomplete = () => {
-          open.result.close();
-          resolve();
-        };
-      };
-    });
-  });
-  await reload(page);
+  await seedRecordedSession(page, { extra: { recordings: [] } }); // made with recording turned off
   await page.waitForSelector('#summary:not([hidden])', { state: 'attached' });
   assert.ok(await page.isHidden('#rebuild'));
+  assert.ok(await page.isHidden('#rebuildTools'));
   assert.ok(await page.isVisible('#editSpeakers'), 'speakers can still be added by hand');
   assert.deepEqual(errors, []);
   await close();
