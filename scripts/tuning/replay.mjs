@@ -4,8 +4,8 @@
 // the real translation model (or a fake one with --mock), and scores how the translations appeared:
 // delay and flicker. See docs/tuning.md.
 //
-//   GEMINI_API_KEY=... node scripts/tuning/replay.mjs <trace.json> [--strategy interval[,other]]
-//     [--interval 1.5] [--speed 1] [--mock | --mock=rephrase] [--out result.json]
+//   GEMINI_API_KEY=... node scripts/tuning/replay.mjs <trace.json> [--interval 1.5[,other]]
+//     [--speed 1] [--mock | --mock=rephrase] [--out result.json]
 //
 // The flow runs as in the app for two languages, with a view that records what would be shown
 // (recording-view.mjs), the clock of the run (simulated with --mock) and reading aloud off.
@@ -13,7 +13,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { pathToFileURL } from 'node:url';
 import { createFlow } from '../../src/translation/flow.js';
-import { DEFAULT_STRATEGY, STRATEGIES } from '../../src/translation/pacer.js';
 import { targetByScript } from '../../src/translation/script-hint.js';
 import { GeminiTranslator, RateLimitError } from '../../src/translation/translator.js';
 import { createVirtualClock } from './clock.mjs';
@@ -51,8 +50,8 @@ const units = (s, text) => (spaced(text) ? s.split(/\s+/).filter(Boolean) : Arra
 // rephrase: like a model that reorders, it puts the newest unit (word or character) first, so its
 // answer for a longer text is not an extension of its answer for a shorter one; flicker shows.
 // Given `previous` (a translation already shown), it keeps that and appends the units of the text
-// beyond as many as `previous` holds (rephrased the same way), so a strategy that carries the shown
-// translation does not flicker.
+// beyond as many as `previous` holds (rephrased the same way), so the flicker that is left comes
+// from the app.
 export class MockTranslator {
   constructor({ langA, langB, otherInto = langA, setTimer, latencyMs = MOCK_LATENCY_MS, rephrase = false }) {
     this.langs = { langA, langB, otherInto };
@@ -85,20 +84,12 @@ export class MockTranslator {
   }
 }
 
-// Runs one strategy over a trace through the app's translation flow (src/translation/flow.js), with
+// Runs a trace once through the app's translation flow (src/translation/flow.js), with
 // a view that records what would be shown (recording-view.mjs). clock: { now, setTimer, clearTimer }
 // plus runAll() and pending() when simulated. onProgress({ traceMs, sentences, requests, rateLimited,
 // failed, answered, lastError }) is called whenever one of those changes; traceMs is how far into
 // the trace the replay is.
-export async function replay({
-  trace,
-  strategy = DEFAULT_STRATEGY,
-  interval = 1.5,
-  speed = 1,
-  clock,
-  translator,
-  onProgress,
-}) {
+export async function replay({ trace, interval = 1.5, speed = 1, clock, translator, onProgress }) {
   const langs = trace.langs.slice(0, 2).map((code) => {
     const lang = LANGS.find((l) => l.code === code);
     if (!lang) throw new Error(`Unknown language code in trace: ${code}`);
@@ -182,7 +173,6 @@ export async function replay({
     onRateLimit: () => {},
     uid: () => ++ids,
     elapsedNow: () => 0,
-    strategy,
     now: clock.now,
     wait: (ms) => track(new Promise((resolve) => clock.setTimer(resolve, ms))),
     setTimer: clock.setTimer,
@@ -220,8 +210,7 @@ export async function replay({
   const shown = session.segments.map((seg) => recording.sentence(seg, start));
   const rows = shown.map((s) => ({ id: s.id, ...sentenceMetrics(s) }));
   return {
-    label: strategy === 'chunk' ? strategy : `${strategy} ${interval}s`, // chunk does not use the interval
-    strategy,
+    label: `${interval}s`,
     options: { interval, speed },
     summary: aggregate(rows, counts),
     // Whether the run itself was sound: failed requests, how long answers took, and how many
@@ -237,15 +226,14 @@ export const USAGE = `Replays a recorded recognizer trace and scores how the tra
   node scripts/tuning/replay.mjs test/fixtures/replay-trace.json --mock
 
 Options
-  --strategy a,b   pacing strategies to compare, one run each (default: interval);
-                   one of ${Object.keys(STRATEGIES).join(', ')}
-  --interval 1.5   seconds between in-progress translations for interval, steady, carry and settle
+  --interval 1.5   seconds between in-progress translations; several (1,1.5,2) are compared, one
+                   run each
   --speed 1        play the speech faster; delays are then not comparable, use it for a dry run only
   --mock           fake translator on a simulated clock: no key, instant, same numbers every time
-  --mock=rephrase  the same, but it reorders like a real model, so flicker shows unless the
-                   strategy passes the shown translation to continue (carry, chunk, settle)
+  --mock=rephrase  the same, but it reorders like a real model, so flicker shows where a shown
+                   translation is not continued
   --limit 120      replay only the first N seconds of the trace: a quick check
-  --together       run the strategies at the same time, so they meet the same model speed
+  --together       run the intervals at the same time, so they meet the same model speed
   --out file.json  also write every sentence's timeline
   --quiet          print only the table
   --help           this text
@@ -265,13 +253,12 @@ Second table: was the run sound?
 failed     requests that ended in an error other than the rate limit (with the last error)
 answer ms  how long the model took to answer a request, mean/median/p90
 live       sentences that had a translation on screen before they were finished
-settled    sentences whose final translation was the in-progress one, with no final request (settle)
-A strategy with many failed requests, slow answers or a low "live" share was not measured fairly.`;
+settled    sentences whose final translation was the in-progress one, with no final request
+A run with many failed requests, slow answers or a low "live" share was not measured fairly.`;
 
 export function parseArgs(argv) {
   const args = {
-    strategies: [DEFAULT_STRATEGY],
-    interval: 1.5,
+    intervals: [1.5],
     speed: 1,
     mock: false,
     limit: null,
@@ -287,8 +274,7 @@ export function parseArgs(argv) {
       if (i + 1 >= argv.length) throw new Error(`${a} needs a value`);
       return argv[++i];
     };
-    if (a === '--strategy') args.strategies = value().split(',').filter(Boolean);
-    else if (a === '--interval') args.interval = Number(value());
+    if (a === '--interval') args.intervals = value().split(',').map(Number);
     else if (a === '--speed') args.speed = Number(value());
     else if (a === '--limit') args.limit = Number(value());
     else if (a === '--together') args.together = true;
@@ -302,7 +288,7 @@ export function parseArgs(argv) {
   }
   if (args.help) return args;
   if (!args.trace) throw new Error(`No trace file given.\n\n${USAGE}`);
-  if (!(args.interval > 0)) throw new Error('--interval must be a positive number of seconds');
+  if (!args.intervals.every((s) => s > 0)) throw new Error('--interval must be a positive number of seconds');
   if (!(args.speed > 0)) throw new Error('--speed must be a positive number');
   if (args.limit !== null && !(args.limit > 0)) throw new Error('--limit must be a positive number of seconds');
   return args;
@@ -332,8 +318,6 @@ export async function main(argv, { log = console.log, warn = console.error, env 
     log(USAGE);
     return [];
   }
-  const unknown = args.strategies.find((name) => !Object.hasOwn(STRATEGIES, name));
-  if (unknown) throw new Error(`Unknown strategy: ${unknown}. Known: ${Object.keys(STRATEGIES).join(', ')}`);
   const trace = JSON.parse(readFileSync(args.trace, 'utf8'));
   if (trace.version !== 1) throw new Error(`Unsupported trace version: ${trace.version}`);
   if (!Array.isArray(trace.events) || !trace.events.length) throw new Error('The trace has no recognizer results.');
@@ -359,18 +343,18 @@ export async function main(argv, { log = console.log, warn = console.error, env 
     );
   else {
     const each = lengthMs / args.speed;
-    const all = args.together ? each : each * args.strategies.length;
+    const all = args.together ? each : each * args.intervals.length;
     say(
-      `Translator: ${MODEL}. Each strategy replays in real time: about ${clockTime(each)}` +
-        (args.strategies.length > 1
-          ? `, ${clockTime(all)} for all ${args.strategies.length}${args.together ? ' (run together)' : ''}.`
+      `Translator: ${MODEL}. The speech replays in real time: about ${clockTime(each)}` +
+        (args.intervals.length > 1
+          ? `, ${clockTime(all)} for all ${args.intervals.length} intervals${args.together ? ' (run together)' : ''}.`
           : '.'),
     );
     if (args.speed !== 1)
       say('Note: with --speed the speech is shortened but the model answers no faster, so delays are not comparable.');
   }
 
-  const runOne = async (strategy) => {
+  const runOne = async (interval) => {
     // --mock runs on a simulated clock: instant and the same on every run.
     const clock = args.mock ? createVirtualClock(Date.parse(trace.startedAt) || Date.UTC(2026, 0, 1)) : realClock();
     const translator = args.mock
@@ -384,7 +368,7 @@ export async function main(argv, { log = console.log, warn = console.error, env 
     const line = () =>
       last &&
       say(
-        `  ${strategy}: ${clockTime(last.traceMs)} / ${clockTime(lengthMs)}, ${last.sentences} sentences, ` +
+        `  ${interval}s: ${clockTime(last.traceMs)} / ${clockTime(lengthMs)}, ${last.sentences} sentences, ` +
           `${last.requests} requests` +
           (last.rateLimited ? `, ${last.rateLimited} rate-limited` : '') +
           (last.failed ? `, ${last.failed} failed (${last.lastError})` : ''),
@@ -393,8 +377,7 @@ export async function main(argv, { log = console.log, warn = console.error, env 
     try {
       const run = replay({
         trace,
-        strategy,
-        interval: args.interval,
+        interval,
         speed: args.speed,
         clock,
         translator,
@@ -413,10 +396,10 @@ export async function main(argv, { log = console.log, warn = console.error, env 
     }
   };
   // One after another by default. --together starts them at once: the model's speed changes over
-  // time, and strategies replayed one after another may not have met the same conditions.
+  // time, and runs one after another may not have met the same conditions.
   let runs = [];
-  if (args.together && !args.mock) runs = await Promise.all(args.strategies.map(runOne));
-  else for (const strategy of args.strategies) runs.push(await runOne(strategy));
+  if (args.together && !args.mock) runs = await Promise.all(args.intervals.map(runOne));
+  else for (const interval of args.intervals) runs.push(await runOne(interval));
   log(formatTable(runs));
   log(`\n${formatHealth(runs)}`);
   say(LEGEND);

@@ -108,7 +108,6 @@ function setup({ langs = [JA, EN], readAloud = 'off', source = 'mic', platform =
     onRateLimit: () => {},
     uid: () => `seg-${++ids}`,
     elapsedNow: () => 0,
-    strategy: 'settle',
     now: () => 0,
     wait: async (ms) => {
       waits.push(ms);
@@ -417,7 +416,6 @@ test('the pacer the flow builds runs on the clock and timers it is given', async
     onRateLimit: () => {},
     uid: () => 'seg-1',
     elapsedNow: () => 0,
-    strategy: 'interval',
     now: () => time,
     setTimer: (fn, ms) => timers.push({ fn, at: time + ms }),
     clearTimer: () => {},

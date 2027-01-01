@@ -87,7 +87,7 @@ const ratio = (x) => (x === null ? '-' : x.toFixed(2));
 // One line per run: label and aggregate.
 export function formatTable(runs) {
   const head = [
-    'strategy',
+    'interval',
     'sentences',
     'first ms mean/med/p90',
     'final ms mean/med/p90',
@@ -132,7 +132,7 @@ export function health(sentences, counts = {}) {
 }
 
 export function formatHealth(runs) {
-  const head = ['strategy', 'failed', 'answer ms mean/med/p90', 'live', 'settled', 'last error'];
+  const head = ['interval', 'failed', 'answer ms mean/med/p90', 'live', 'settled', 'last error'];
   const lines = runs.map(({ label, health: h }) => [
     label,
     String(h.failed),

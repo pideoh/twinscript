@@ -12,12 +12,12 @@
 //   limit, a server error, the network: `passes` in translator.js) is tried again after 1.5, 3 and 6
 //   seconds, then the error is shown; any other failure is shown at once. A request for a text
 //   corrected since is not tried again. In-progress requests are not retried: the next one follows.
-// - With the settle strategy, an in-progress translation of the same text as the finished one is
-//   the final translation (the pacer's handover); a finished translation is read aloud once.
+// - An in-progress translation of the same text as the finished one is the final translation (the
+//   pacer's handover); a finished translation is read aloud once.
 // - With a third language, or two and a sentence in neither, a sentence has one line per target.
 // - With one language nothing is translated: sentences are shown and saved without a request.
 // - scripts/tuning/replay.mjs runs this flow, with a view that records what would be shown and a
-//   simulated clock, to score pacing strategies outside the app: the clock and timers stay injected.
+//   simulated clock, to score the pacing outside the app: the clock and timers stay injected.
 
 import { UtteranceTracker } from '../speech/segmenter.js';
 import { langName } from '../ui/langs.js';
@@ -35,9 +35,9 @@ import { passes, RateLimitError } from './translator.js';
 // null; selectedLangs(): the codes of the languages selected; platform: where the app runs
 // ({ desktop, platform }, see appPlatform in src/speech/audio.js); markDirty(sess): saves it soon;
 // errorText(err): an error's message; onRateLimit(): told when an in-progress request was refused
-// for the rate limit; uid(): a new id; elapsedNow(): the session's active time now; strategy: the
-// pacer's strategy; now(), wait(ms), setTimer(fn, ms), clearTimer(id): the clock, a promise that
-// resolves after ms, and the timers the pacer schedules its in-progress requests with.
+// for the rate limit; uid(): a new id; elapsedNow(): the session's active time now; now(), wait(ms),
+// setTimer(fn, ms), clearTimer(id): the clock, a promise that resolves after ms, and the timers the
+// pacer schedules its in-progress requests with.
 export function createFlow({
   view,
   reader,
@@ -50,7 +50,6 @@ export function createFlow({
   onRateLimit,
   uid,
   elapsedNow,
-  strategy,
   now = Date.now,
   wait = (ms) => new Promise((res) => setTimeout(res, ms)),
   setTimer = setTimeout,
@@ -92,7 +91,6 @@ export function createFlow({
   // The sentence being spoken is translated as it grows; src/translation/pacer.js decides when.
   function createInterimPacer(r) {
     return createPacer({
-      strategy,
       options: {
         enabled: () => settings.interimTranslate && r.langs.length > 1,
         interval: () => settings.interimInterval,
@@ -100,7 +98,7 @@ export function createFlow({
       translate: (text, context) =>
         perTarget(r.langs, text, r.otherInto)
           ? translateInterimLines(r, live, text, context)
-          : r.translator.translate(text, { history: recentHistory(r), previous: context.previous?.() }),
+          : r.translator.translate(text, { history: recentHistory(r), previous: context.previous() }),
       show: (out) => {
         view.clearTargets(live);
         view.setText(live, 'tgt', out, 'pending');
@@ -115,7 +113,7 @@ export function createFlow({
   // With a third language, or two and a sentence in neither of them: the sentence in progress goes
   // into the other languages, one request per line, but only when its writing system tells which
   // language it is in (the model is not asked while the sentence is still growing).
-  // context: the pacer's; with a strategy that carries the shown translation, each line continues its own.
+  // context: the pacer's; each line continues its own shown translation.
   async function translateInterimLines(r, seg, text, context) {
     const source = sourceByScript(
       text,
@@ -129,12 +127,12 @@ export function createFlow({
         const out = await r.translator.translate(text, {
           history: recentHistory(r, code),
           into: langName(code),
-          previous: context.previous?.(code),
+          previous: context.previous(code),
         });
-        if (out) context.answer?.(code, out);
+        if (out) context.answer(code, out);
         if (seg === live && out && seg.tgts.some((x) => x.lang === code)) {
           view.setLine(seg, code, out, 'pending');
-          context.keep?.(code, out);
+          context.keep(code, out);
         }
       }),
     );
@@ -147,8 +145,8 @@ export function createFlow({
   function finalize(r, text) {
     const seg = live;
     live = null;
-    // With a strategy that carries the shown translation, the final one continues it; with settle,
-    // the pacer also tells whether what is shown already translates the finished text.
+    // The final translation continues the shown one, or is it when that already translates the
+    // finished text.
     seg.handover = r.pacer.finish(text);
     commit(r, seg, text);
     return seg;
@@ -171,11 +169,10 @@ export function createFlow({
   // translation: a corrected text is translated afresh. { previous, settled, pending }: previous(line)
   // is what was shown while the sentence was spoken; settled(line) (or the promise `pending` of it,
   // null when that request fails) the answers of an in-progress request made from the same text as
-  // the finished one, which then are the final translation (settle strategy only).
+  // the finished one, which then are the final translation.
   function takeHandover(seg) {
     const handed = seg.handover;
     delete seg.handover;
-    if (typeof handed === 'function') return { previous: handed };
     return handed ?? {};
   }
   // The answers of a same-text in-progress request: settled(line), the promise `pending` of it, or
@@ -197,7 +194,7 @@ export function createFlow({
     // If a translation of the in-progress text is already on screen, swap it once when the final one
     // is complete rather than replacing it with a few words that grow again.
     const swapWhenDone = !hadLines && !!view.shownTranslation(seg);
-    // settle: an in-progress translation of the same text is the final one, without another request.
+    // An in-progress translation of the same text is the final one, without another request.
     let answers = settledAnswers(handover);
     if (answers instanceof Promise) answers = await answers;
     if (seg.rev !== rev) return;
@@ -259,7 +256,7 @@ export function createFlow({
     // Lines already showing a translation of the text in progress are swapped once, when complete.
     const kept = !view.setTargets(seg, targets);
     const swap = new Set(kept ? targets.filter((code) => view.shownTranslation(seg, code)) : []);
-    // settle: only when every line has an in-progress translation of the same text.
+    // Only when every line has an in-progress translation of the same text.
     let answers = settledAnswers(handover);
     if (answers instanceof Promise) answers = await answers;
     if (seg.rev !== rev) return;

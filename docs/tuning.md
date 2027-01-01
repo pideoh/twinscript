@@ -9,8 +9,8 @@ same speech instead of by impression.
 | Step | Tool | What you get |
 | --- | --- | --- |
 | 1. Record | the app with `?debug=1` | a trace: what the recognizer delivered, and when |
-| 2. Replay | `scripts/tuning/replay.mjs` | a table of delay, flicker and requests per pacing strategy |
-| 3. Change | `src/translation/pacer.js` | a new strategy, compared on the same trace |
+| 2. Replay | `scripts/tuning/replay.mjs` | a table of delay, flicker and requests |
+| 3. Change | `src/translation/pacer.js` | another rule for when to translate, compared on the same trace |
 
 ## 1. Record a trace
 
@@ -77,17 +77,17 @@ trace**; a line of progress is printed every ten seconds:
 
 ```
 Trace: 5:12 of speech, 941 recognizer results (58 final), Japanese / English.
-Translator: gemini-3.5-flash-lite. Each strategy replays in real time: about 5:12.
-  interval: 0:10 / 5:12, 2 sentences, 7 requests
-  interval: 0:20 / 5:12, 4 sentences, 15 requests
+Translator: gemini-3.5-flash-lite. The speech replays in real time: about 5:12.
+  1.5s: 0:10 / 5:12, 2 sentences, 7 requests
+  1.5s: 0:20 / 5:12, 4 sentences, 15 requests
 ```
 
 If the first requests all fail (a wrong key, for example), the run stops and prints the error. At the end it prints
-one row per strategy:
+one row per interval:
 
 ```
-strategy       sentences  first ms mean/med/p90  final ms mean/med/p90  flicker mean/med/p90  erased  updates  requests  rateLimited
-interval 1.5s  58         1840/1620/3100         910/840/1500           0.42/0.35/0.90        2310    212      271       0
+interval  sentences  first ms mean/med/p90  final ms mean/med/p90  flicker mean/med/p90  erased  updates  requests  rateLimited
+1.5s      58         1840/1620/3100         910/840/1500           0.42/0.35/0.90        2310    212      271       0
 ```
 
 (The numbers in both examples are an illustration of the layout, not a measurement.)
@@ -108,9 +108,9 @@ A second table says whether each run was sound:
 | `failed` | Requests that ended in an error other than the rate limit; `last error` shows the most recent one |
 | `answer ms` | How long the model took to answer a request (mean / median / p90) |
 | `live` | Sentences that had a translation on screen before they were finished, out of all sentences |
-| `settled` | Sentences whose final translation was the in-progress one, with no final request (only `settle` has any), out of all sentences |
+| `settled` | Sentences whose final translation was the in-progress one, with no final request, out of all sentences |
 
-Read it before the scores. A strategy whose requests failed, were answered slowly, or that showed few sentences
+Read it before the scores. A run whose requests failed, were answered slowly, or that showed few sentences
 live did not flicker simply because little was shown; its low flicker is not a result.
 
 Each cell with three numbers is mean / median / p90 over the sentences. The table goes to standard output and
@@ -120,14 +120,13 @@ everything else to standard error, so `... > result.txt` saves the table alone.
 
 | Option | |
 | --- | --- |
-| `--strategy a,b` | Pacing strategies to compare, one run after another on the same trace (default `interval`; the strategies are listed under [3](#3-try-another-pacing-strategy)) |
-| `--interval 1.5` | Seconds between in-progress translations for the `interval`, `steady`, `carry` and `settle` strategies |
+| `--interval 1,1.5,2` | Seconds between in-progress translations (default 1.5). Several are compared, one run after another on the same trace |
 | `--limit 120` | Replay only the first N seconds of the trace: a quick check of the setup or of the model's speed |
-| `--together` | Run the strategies at the same time instead of one after another, so they meet the same model speed |
+| `--together` | Run the intervals at the same time instead of one after another, so they meet the same model speed |
 | `--out file.json` | Also write every sentence's timeline: what was shown, and when. It contains what was said |
 | `--speed 4` | Play the speech faster. The model answers no faster, so delays are not comparable: for a dry run only |
 | `--mock` | A fake translator on a simulated clock. No key, instant, the same numbers every time. It answers with the target and the text, so flicker is 0 |
-| `--mock=rephrase` | The same, but the fake translator reorders like a real model: it puts the newest word (or character) first, so its answer for a longer text is not an extension of its answer for a shorter one. Given the translation on screen, it keeps it and adds the rest. Shows the difference between strategies that carry the shown translation and those that do not |
+| `--mock=rephrase` | The same, but the fake translator reorders like a real model: it puts the newest word (or character) first, so its answer for a longer text is not an extension of its answer for a shorter one. Given the translation on screen, it keeps it and adds the rest. Flicker then shows where a shown translation is not continued |
 | `--quiet` | Print only the table |
 | `--help` | The usage text |
 
@@ -139,13 +138,13 @@ node scripts/tuning/replay.mjs test/fixtures/replay-trace.json --mock
 
 ### Reading the results
 
-- The model's speed changes over time: answers that take 0.6 s in one run can take 3 s in the next. Strategies
-  replayed one after another may not have met the same conditions, so check `answer ms` in the second table, and use
+- The model's speed changes over time: answers that take 0.6 s in one run can take 3 s in the next. Runs made
+  one after another may not have met the same conditions, so check `answer ms` in the second table, and use
   `--together` when comparing.
-- Answers from the real model differ from run to run. Compare strategies on the same trace and run each more than
+- Answers from the real model differ from run to run. Compare runs on the same trace and run each more than
   once before trusting a difference.
 - Delay and flicker pull against each other: waiting longer rewrites less. Look at both columns together, and at
-  `requests`, which is what a strategy costs.
+  `requests`, which is what a shorter interval costs.
 - Only the first two languages of a trace are replayed, with the app's default settings for them: in-progress
   translation on, every language other than the two translated into both, reading aloud off.
 - The replay runs the app's own translation flow, so a change to `src/translation/flow.js` is measured as it is. With
@@ -153,7 +152,7 @@ node scripts/tuning/replay.mjs test/fixtures/replay-trace.json --mock
 
 ### When answers are slow
 
-If `answer ms` is in the seconds, every strategy is late and few sentences are shown live, whatever the pacing.
+If `answer ms` is in the seconds, every run is late and few sentences are shown live, whatever the pacing.
 Check the model by itself:
 
 ```sh
@@ -170,41 +169,22 @@ answering in "seconds to minutes": slow answers at busy times are expected on it
 one sentence normally takes well under a second; thinking tokens above 0 mean the model is reasoning before it
 translates, which is where seconds go.
 
-## 3. Try another pacing strategy
+## 3. Change the pacing
 
-`src/translation/pacer.js` decides when the sentence being spoken is translated. A strategy is a function registered in
-`STRATEGIES` there. Each one below builds on the one before:
+`src/translation/pacer.js` decides when the sentence being spoken is translated. Its rule:
 
-| Strategy | |
-| --- | --- |
-| `interval` | The baseline. A request at most every `interval` seconds while the text keeps changing, never two at once; the timing is shared across sentences, so a new sentence can wait for the previous one |
-| `steady` | `interval` with the timing per sentence: a new sentence's first request goes out at once, even while a request for the finished one is still on its way, and text that was already sent for the sentence is not sent again |
-| `carry` | `steady`, and each request passes the translation shown for the sentence (one per line with several targets), and the model is told to keep its wording and extend it. The final translation gets the last one shown |
-| `chunk` | `carry`, but a request when the text gains a clause boundary (`、。，,.;:!?！？` and the like; a sentence end as the last character does not count, since the final result follows) or grows enough, instead of on a fixed interval |
-| `settle` | What the app uses. `carry`, but when a sentence is finished and the last in-progress request for it was made from the same text (ignoring case, spacing, commas and full stops: the final result often adds only a full stop; a question mark, a percent sign or the like counts as a difference), that request's answer becomes the final translation without another request; if it is still on its way, its answer is the final one when it arrives (and the final translation is asked for if it fails). With one line per target, only when every line has such an answer. The settled translation may lack the source's closing punctuation |
+- A request at most every `interval` seconds while the text keeps changing, never two at once for a sentence. A new
+  sentence's first request goes out at once.
+- Each request passes the translation shown for the sentence (one per line with several targets), and the model is told
+  to keep its wording and extend it. So does the request for the final translation.
+- When a sentence is finished and its last request was made from the same text, that request's answer is the final
+  translation, without another request. Case, spacing, commas and full stops do not count as a difference; a question
+  mark or a percent sign does. With one line per target, every line needs such an answer.
 
-`chunk` takes these options (in seconds and characters; `createPacer({ options })`):
+To try another rule, change it there, cover it in `test/unit/src/translation/pacer.test.js`, and replay the same trace
+with and without the change, at about the same time. Keep it only when the numbers and a look at the captions agree.
 
-| Option | Default | |
-| --- | --- | --- |
-| `growthDense` | 12 | Characters of growth that make a request, for kana, Han, Hangul and Thai |
-| `growthSpaced` | 28 | The same for Latin, Devanagari and other scripts |
-| `minGap` | 0.8 | Seconds at least between two requests for the same sentence |
-| `maxWait` | 2.5 | Seconds the text may stand still without being sent before it is sent anyway |
-
-To try one in the app, open it with `?debug=1&pacer=<name>`, for example
-http://localhost:5173/?debug=1&pacer=chunk. It applies to that page load only; without `?debug=1` the parameter is
-ignored, and an unknown name falls back to `interval` with a warning in the console.
-
-Add a strategy, cover it in `test/unit/src/translation/pacer.test.js`, and compare:
-
-```sh
-GEMINI_API_KEY=... node scripts/tuning/replay.mjs trace.json --strategy interval,steady,carry,chunk,settle
-```
-
-Make it the app's default only when the numbers and a look at the captions agree.
-
-What past comparisons showed, and why the app uses `settle`, is in [#96](https://github.com/pideoh/twinscript/issues/96).
+The rules this one was chosen over, and their numbers, are in [#96](https://github.com/pideoh/twinscript/issues/96).
 
 ## Speakers across parts
 
